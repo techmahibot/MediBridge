@@ -1,10 +1,11 @@
 "use client";
 
+import ReportUpload from "../views/ReportUpload";
 import { useEffect, useState } from "react";
 
 export default function Home() {
   const [status, setStatus] = useState("Checking API…");
-  const [file, setFile] = useState("");
+
 
   async function checkApi() {
     try {
@@ -36,15 +37,7 @@ export default function Home() {
           <button onClick={() => checkApi().then(setStatus)}>Retry</button>
         )}
       </header>
-      <section>
-        <small>LOCAL DEMO</small>
-        <h1>Choose a sample report</h1>
-        <p>Use a fictional CBC report from the samples folder. The file stays on your device.</p>
-        <label htmlFor="report">Select a PDF</label>
-        <input id="report" type="file" accept="application/pdf,.pdf"
-          onChange={event => setFile(event.target.files?.[0]?.name ?? "")} />
-        <p role="status">{file && "Selected locally. Upload and analysis are planned for the next steps."}</p>
-      </section>
+      <ReportUpload />
     </main>
   );
 }
