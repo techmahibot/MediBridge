@@ -1,0 +1,117 @@
+import { useState } from "react";
+import { Apple, Check, Flame, Plus, Send, Trash2 } from "lucide-react";
+import { request, type Account, type Save } from "./client";
+
+type Props = {user:Account;save:Save};
+
+export function Profile({user,save}:Props) {
+  const [editing,setEditing] = useState(false);
+  return <div className="stack left">
+    <h1>Your profile</h1>
+    <form className="stack panel" onSubmit={async event=>{
+      event.preventDefault();
+      const data = new FormData(event.currentTarget);
+      const saved = await save("profile",{name:data.get("name"),birthday:data.get("birthday") || null},"PUT");
+      if (saved) setEditing(false);
+    }}>
+      <label>Full name<input name="name" defaultValue={user.name} required maxLength={80} onChange={()=>setEditing(true)}/></label>
+      <label>Email address<input value={user.email} readOnly /></label>
+      <label>Date of birth (optional)<input type="date" name="birthday" max={user.today} defaultValue={user.birthday || ""} onChange={()=>setEditing(true)}/></label>
+      <button className="primary" disabled={!editing}>Save details</button>
+      <p>Saved profile · {user.name} · {user.birthday || "Birth date unset"}</p>
+    </form>
+  </div>;
+}
+
+export function Medicines({user,save}:Props) {
+  const [adding,setAdding] = useState(!user.medicines.length);
+  const week = Array.from({length:7},(_,i)=>{
+    const day = new Date(user.today+"T00:00:00Z");
+    day.setUTCDate(day.getUTCDate()-6+i);
+    return day.toISOString().slice(0,10);
+  });
+  return <div className="left stack">
+    <div className="row"><h1>Medicines</h1>
+      {!adding && <button className="primary" onClick={()=>setAdding(true)}><Plus/>Add medicine</button>}
+    </div>
+    <p>Log one daily check-in per medicine. A streak counts consecutive days logged through today or yesterday. Times use IST.</p>
+    {adding && <form className="stack panel" onSubmit={async event=>{
+      event.preventDefault();
+      const form = event.currentTarget;
+      const saved = await save("medicines",Object.fromEntries(new FormData(form)));
+      if (!saved) return;
+      form.reset();
+      setAdding(false);
+    }}>
+      <div className="pair">
+        <label>Medicine name<input name="name" required maxLength={80} placeholder="As prescribed" /></label>
+        <label>Daily time (IST)<input type="time" required name="time"/></label>
+      </div>
+      <label>Note (optional)<input name="note" maxLength={100} placeholder="Instructions from your prescription"/></label>
+      <div className="actions"><button className="primary">Save medicine</button><button type="button" onClick={()=>setAdding(false)}>Cancel</button></div>
+    </form>}
+    {user.medicines.slice().sort((a,b)=>a.time.localeCompare(b.time)).map(med=>{
+      const taken = med.days.includes(user.today);
+      return <section className="panel stack" key={med.id}>
+        <div className="row"><h2>{med.name} · {med.time}</h2>
+          <strong className="flame"><Flame size={18}/>{med.streak} day streak</strong>
+        </div>
+        {med.note && <p>{med.note}</p>}
+        <div className="week">{week.map(day=><span key={day} className={med.days.includes(day)?"logged":""}>
+          {day.slice(8)}/{day.slice(5,7)}{med.days.includes(day) ? <Check aria-label="Logged" size={18}/> : "–"}
+        </span>)}</div>
+        <div className="row">
+          <button className={taken ? "undo" : "primary"} onClick={()=>save("medicines/"+med.id,{day:user.today,taken:!taken},"PUT")}>
+            <Check/>{taken ? "Logged today · Undo" : "Mark as taken"}
+          </button>
+          <button aria-label={"Remove "+med.name} onClick={()=>{
+            if(confirm("Delete this medicine and its log history?")) save("records/"+med.id,{},"DELETE");
+          }}><Trash2 size={18}/></button>
+        </div>
+      </section>;
+    })}
+  </div>;
+}
+
+type Reply = {text:string;localAI:boolean;clinical?:boolean};
+
+export function Food() {
+  const [question,setQuestion] = useState("");
+  const [messages,setMessages] = useState<{question:string;reply:Reply}[]>([]);
+  const [busy,setBusy] = useState(false);
+  const [error,setError] = useState("");
+  async function ask(value:string) {
+    if (!value.trim() || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const reply = await request<Reply>("food",{question:value});
+      setMessages(previous=>[...previous,{question:value,reply}]);
+      setQuestion("");
+    } catch(cause) {
+      setError((cause as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <div className="stack left">
+    <h1>Food assistant</h1>
+    <p>Explore general food swaps. Local AI matches questions to nutrition topics. It receives only your question. For individual lab results or dietary restrictions, ask your clinician.</p>
+    <div className="prompts">{["What can I add for more fibre?","How can I reduce salt?","How can I reduce sugar?"].map(q=>
+      <button key={q} disabled={busy} onClick={()=>ask(q)}>{q}</button>)}</div>
+    <div aria-live="polite">
+      {messages.map(({question,reply},i)=><div key={i} className="panel stack">
+        <strong>{question}</strong>
+        <p><Apple size={17}/> {reply.text}</p>
+        {!reply.localAI && !reply.clinical && <small>Local model unavailable · Showing a saved answer.</small>}
+      </div>)}
+      {busy && <p>Looking up your question…</p>}
+      {error && <p role="alert">{error}</p>}
+    </div>
+    <form className="stack" onSubmit={event=>{event.preventDefault();ask(question);}}>
+      <label>Ask about food<input value={question} disabled={busy} maxLength={500} onChange={e=>setQuestion(e.target.value)} placeholder="What can I add to breakfast?" required /></label>
+      <button className="primary" disabled={busy || !question.trim()}><Send/>Ask assistant</button>
+    </form>
+    <a href="https://www.who.int/news-room/fact-sheets/detail/healthy-diet" target="_blank" rel="noreferrer">Source · WHO healthy diet guidance</a>
+  </div>;
+}

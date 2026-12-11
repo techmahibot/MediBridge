@@ -1,13 +1,16 @@
-from fastapi import APIRouter, HTTPException, Response, UploadFile
+from fastapi import APIRouter, Depends, HTTPException, Response, UploadFile
 
-from app.services.pdf_service import ReportPage, extract_pages
+from app.store import current_user
+from app.services.history import extract_rows
 
-router = APIRouter(prefix="/api/v1/reports", tags=["Reports"])
+from app.services.pdf_service import extract_pages
+
+router = APIRouter(prefix="/api/v1/reports", tags=["Reports"], dependencies=[Depends(current_user)])
 MAX_BYTES = 10 * 1024 * 1024
 
 
 @router.post("/upload")
-def upload_report(file: UploadFile, response: Response) -> dict[str, list[ReportPage]]:
+def upload_report(file: UploadFile, response: Response):
     response.headers["Cache-Control"] = "no-store"
     if file.size is not None and file.size > MAX_BYTES:
         raise HTTPException(413, "Choose a PDF of 10 MB or less.")
@@ -19,6 +22,7 @@ def upload_report(file: UploadFile, response: Response) -> dict[str, list[Report
     if file.content_type != "application/pdf" or not data.startswith(b"%PDF-"):
         raise HTTPException(415, "Choose a valid PDF file.")
     try:
-        return {"pages": extract_pages(data)}
+        pages = extract_pages(data)
+        return {"pages": pages, "rows": extract_rows(pages)}
     except ValueError as error:
         raise HTTPException(422, str(error)) from error

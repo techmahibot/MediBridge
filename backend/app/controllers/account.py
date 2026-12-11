@@ -1,0 +1,181 @@
+import sqlite3
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
+
+from argon2 import PasswordHasher
+from argon2.exceptions import VerifyMismatchError
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.services.food import answer
+from app.services.history import Reading, comparison, streak
+from app.services.pdf_service import ReportPage
+from app.store import (add_record, current_user, database, decode, digest, encode,
+                       new_session, records)
+
+router = APIRouter(prefix="/api/v1")
+hasher = PasswordHasher()
+
+
+def today():
+    return datetime.now(ZoneInfo("Asia/Kolkata")).date()
+
+
+class Credentials(BaseModel):
+    email: str = Field(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$", max_length=254)
+    password: str = Field(min_length=8, max_length=128)
+
+
+class Profile(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    name: str = Field(min_length=1, max_length=80)
+    birthday: date | None = None
+
+
+class Registration(Credentials):
+    name: str = Field(min_length=1, max_length=80, pattern=r"\S")
+
+
+@router.post("/signup")
+def signup(data: Registration, request: Request, response: Response):
+    email = data.email.casefold()
+    profile = encode(dict(email=email, name=data.name.strip(), birthday=None))
+    password = hasher.hash(data.password)
+    with database() as db:
+        try:
+            owner = db.execute("INSERT INTO users(email,password,profile) VALUES(?,?,?)",
+                               (digest(email), password, profile)).lastrowid
+        except sqlite3.IntegrityError:
+            raise HTTPException(409, "Email already registered. Try signing in.")
+        new_session(db, response, owner, request.cookies.get("mb_session", ""))
+    return {"id": owner}
+
+
+@router.post("/login")
+def login(data: Credentials, request: Request, response: Response):
+    with database() as db:
+        user = db.execute("SELECT id,password FROM users WHERE email=?", (digest(data.email.casefold()),)).fetchone()
+        try:
+            if not user or not hasher.verify(user["password"], data.password):
+                raise VerifyMismatchError()
+        except VerifyMismatchError:
+            raise HTTPException(401, "Email or password is incorrect.")
+        new_session(db, response, user["id"], request.cookies.get("mb_session", ""))
+    return {"id": user["id"]}
+
+
+@router.post("/logout")
+def logout(request: Request, response: Response):
+    with database() as db:
+        db.execute("DELETE FROM sessions WHERE token=?", (digest(request.cookies.get("mb_session", "")),))
+    response.delete_cookie("mb_session")
+    return {"ok": True}
+
+
+@router.put("/profile")
+def edit_profile(data: Profile, owner: int = Depends(current_user)):
+    if data.birthday and data.birthday > today():
+        raise HTTPException(422, "Choose a birth date in the past.")
+    with database() as db:
+        profile = decode(db.execute("SELECT profile FROM users WHERE id=?", (owner,)).fetchone()[0])
+        profile.update(data.model_dump(mode="json"))
+        db.execute("UPDATE users SET profile=? WHERE id=?", (encode(profile), owner))
+    return {"ok": True}
+
+
+@router.get("/home")
+def home(owner: int = Depends(current_user)):
+    day = today()
+    with database() as db:
+        db.execute("BEGIN")
+        profile = decode(db.execute("SELECT profile FROM users WHERE id=?", (owner,)).fetchone()[0])
+        reports = records(db, owner, "reports")
+        medicines = records(db, owner, "medicines")
+        for med in medicines:
+            days = {r[0] for r in db.execute("SELECT day FROM logs WHERE medicine=?", (med["id"],))}
+            med["streak"] = streak(days, day)
+            med["days"] = sorted(days)[-7:]
+    return dict(profile, id=owner, today=day, medicines=medicines,
+                reports=sorted(reports, key=lambda report: report["date"], reverse=True))
+
+
+class Report(BaseModel):
+    title: str = Field(min_length=1, max_length=150, pattern=r"\S")
+    collected: date
+    pages: list[ReportPage] = Field(min_length=1)
+    rows: list[Reading] = Field(max_length=500)
+    confirmed: bool
+
+
+@router.post("/reports")
+def save_report(data: Report, owner: int = Depends(current_user)):
+    if not data.confirmed or data.collected > today():
+        raise HTTPException(422, "Review the values and check the report date.")
+    if len({r.name.casefold() for r in data.rows}) != len(data.rows):
+        raise HTTPException(422, "Give each test a distinct name.")
+    if any(row.page not in {p.page for p in data.pages} for row in data.rows):
+        raise HTTPException(422, "Check the source page.")
+    payload = data.model_dump(exclude={"collected", "confirmed"})
+    payload["date"] = data.collected.isoformat()
+    return {"id": add_record(owner, "reports", payload)}
+
+
+@router.get("/compare")
+def compare(first: int, second: int, owner: int = Depends(current_user)):
+    with database() as db:
+        reports = {r["id"]: r for r in records(db, owner, "reports")}
+    if first not in reports or second not in reports or first == second:
+        raise HTTPException(400, "Select two different reports.")
+    older, newer = sorted([reports[first], reports[second]], key=lambda r: (r["date"], r["id"]))
+    return dict(older=older["id"], newer=newer["id"], changes=comparison(older, newer))
+
+
+class Medicine(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    name: str = Field(min_length=1, max_length=80)
+    time: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    note: str = Field(max_length=100)
+
+
+@router.post("/medicines")
+def add_medicine(data: Medicine, owner: int = Depends(current_user)):
+    return {"id": add_record(owner, "medicines", dict(data.model_dump(), started=today().isoformat()))}
+
+
+class CheckIn(BaseModel):
+    day: date
+    taken: bool
+
+
+@router.put("/medicines/{record_id}")
+def log(record_id: int, data: CheckIn, owner: int = Depends(current_user)):
+    with database() as db:
+        db.execute("BEGIN IMMEDIATE")
+        med = db.execute("SELECT payload FROM records WHERE owner=? AND kind='medicines' AND id=?",
+                         (owner, record_id)).fetchone()
+        if not med:
+            raise HTTPException(404, "Medicine unavailable.")
+        if data.day != today():
+            raise HTTPException(409, "The date changed. Refresh to log today.")
+        params = (record_id, data.day.isoformat())
+        if data.taken:
+            db.execute("INSERT OR IGNORE INTO logs VALUES(?,?)", params)
+        else:
+            db.execute("DELETE FROM logs WHERE medicine=? AND day=?", params)
+    return {"ok": True}
+
+
+@router.delete("/records/{record_id}")
+def remove(record_id: int, owner: int = Depends(current_user)):
+    with database() as db:
+        db.execute("DELETE FROM records WHERE id=? AND owner=?", (record_id, owner))
+    return {"ok": True}
+
+
+class Question(BaseModel):
+    question: str = Field(min_length=1, max_length=500)
+
+
+@router.post("/food")
+def food(data: Question, owner: int = Depends(current_user)):
+    return answer(data.question)

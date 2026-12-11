@@ -1,82 +1,152 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState } from "react";
+import {
+  ArrowLeft, ArrowRight, Check, ChevronRight, ClipboardList, Copy, FileQuestion,
+  FileText, FolderOpen, HeartPulse, LoaderCircle, PencilLine, ShieldCheck, Upload, X,
+} from "lucide-react";
 
-type ReportPage = { page: number; text: string };
+import { Review } from "./History";
+import { request, type Row, type Page as ReportPage, type Save } from "./client";
 
-function validateFile(file: File | null) {
-  if (!file) return "";
+const samples = [
+  { name: "01-standard.pdf", title: "Standard CBC", description: "Complete blood count", icon: ClipboardList },
+  { name: "02-missing-range.pdf", title: "Missing range", description: "Blank reference range", icon: FileQuestion },
+  { name: "03-typo.pdf", title: "Value typo", description: "Incorrect decimal placement", icon: PencilLine },
+];
+
+function validateFile(file: File) {
   if (file.type !== "application/pdf") return "Choose a PDF file.";
   if (!file.size) return "The file is empty. Choose another PDF.";
   if (file.size > 10 * 1024 * 1024) return "Choose a PDF of 10 MB or less.";
   return "";
 }
 
-export default function ReportUpload() {
+export default function ReportUpload({today, save}: {today:string; save:Save}) {
+  const [rows,setRows] = useState<Row[]>([]);
+  const picker = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [pages, setPages] = useState<ReportPage[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [copyStatus, setCopyStatus] = useState("Copy text");
 
-  const validationError = validateFile(file);
-
-  function selectFile(next: File | null) {
-    setFile(next);
+  function reset() {
+    setFile(null);
     setPages([]);
     setError("");
+    setCopyStatus("Copy text");
   }
 
-  async function upload(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!file || validationError || busy) return;
-    setPages([]);
+  function select(files: FileList | null) {
+    if (!files?.length || busy) return;
+    reset();
+    if (files.length > 1) return setError("Choose one PDF at a time.");
+    const problem = validateFile(files[0]);
+    if (problem) return setError(problem);
+    setFile(files[0]);
+  }
+
+  async function extract(source: File | string) {
+    if (busy) return;
     setError("");
     setBusy(true);
-    const body = new FormData();
-    body.append("file", file);
     try {
-      const response = await fetch("http://127.0.0.1:8000/api/v1/reports/upload", {
-        method: "POST",
-        body,
-        signal: AbortSignal.timeout(30000),
-      });
-      const result = await response.json();
-      if (!response.ok) {
-        setError(typeof result.detail === "string" ? result.detail : "Could not read this PDF.");
-        return;
+      let pdf: File;
+      if (typeof source === "string") {
+        const sample = await fetch("/api/sample?name=" + source);
+        if (!sample.ok) throw new Error("Sample unavailable");
+        pdf = new File([await sample.blob()], source, { type: "application/pdf" });
+        setFile(pdf);
+      } else {
+        pdf = source;
       }
+      const body = new FormData();
+      body.append("file", pdf);
+      const result = await request<{pages:ReportPage[];rows:Row[]}>("reports/upload", body);
+      setRows(result.rows);
       setPages(result.pages);
-    } catch {
-      setError("Could not reach the local server. Check the backend and try again.");
+      window.scrollTo(0, 0);
+    } catch (cause) {
+      setError((cause as Error).message);
     } finally {
       setBusy(false);
     }
   }
 
-  return (
-    <section>
-      <small>LOCAL DEMO</small>
-      <h1>Read a sample report</h1>
-      <p>Choose a fictional report from the samples folder to see the text on each page.</p>
-      <form onSubmit={upload} onReset={() => selectFile(null)}>
-        <label htmlFor="report">Text-based PDF · Up to 10 MB</label>
-        <input id="report" type="file" accept="application/pdf,.pdf" disabled={busy}
-          onChange={event => selectFile(event.target.files?.[0] ?? null)} />
-        <div className="actions">
-          <button disabled={busy || !file || Boolean(validationError)}>
-            {busy ? "Reading PDF…" : "Upload and extract"}
-          </button>
-          <button className="clear" type="reset" disabled={busy || !file}>Clear</button>
+  async function copyText() {
+    try {
+      await navigator.clipboard.writeText(pages.map(page => page.text).join("\n"));
+      setCopyStatus("Copied");
+    } catch {
+      setCopyStatus("Select text to copy manually");
+    }
+  }
+
+  if (pages.length) {
+    return (
+      <section className="results">
+        <button onClick={reset}><ArrowLeft size={18} /> New report</button>
+        <h1>Extracted text</h1>
+        <div className="summary">
+          <FileText /><span>{file?.name}</span>
+          <button onClick={copyText}>{copyStatus === "Copied" ? <Check /> : <Copy />} {copyStatus}</button>
         </div>
-      </form>
-      {(validationError || error) && <p role="alert">{validationError || error}</p>}
-      <div aria-live="polite">
-        {pages.length > 0 && <h2>Extracted text</h2>}
+        <Review today={today} save={save} rows={rows} pages={pages} title={file?.name ?? "Report"} />
         {pages.map(({ page, text }) => (
           <article key={page}>
-            <h3>Page {page}</h3>
+            <h2>Page {page}</h2>
             <pre>{text.trim() ? text : "No selectable text on this page."}</pre>
           </article>
         ))}
-      </div>
-    </section>
+      </section>
+    );
+  }
+
+  return (
+    <>
+      <h1>Upload a lab report</h1>
+      <p className="intro">Extract text from a PDF and review it page by page.</p>
+      <section className={dragging ? "drop active" : "drop"}
+        onDragOver={event => { event.preventDefault(); if (!busy) setDragging(true); }}
+        onDragLeave={event => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node)) setDragging(false);
+        }}
+        onDrop={event => {
+          event.preventDefault();
+          setDragging(false);
+          select(event.dataTransfer.files);
+        }}>
+        <input ref={picker} type="file" accept="application/pdf,.pdf" hidden
+          onChange={event => { select(event.target.files); event.target.value = ""; }} />
+        <div className="illustration" aria-hidden="true">
+          <div className="sheet"><HeartPulse size={29} /><i /><i /></div>
+          <div className="uploadIcon"><Upload size={20} /></div>
+        </div>
+        <h2>{file ? file.name : "Drag and drop your PDF here"}</h2>
+        <p>{file ? Math.ceil(file.size / 1024) + " KB · PDF" : "Text-based PDF · Up to 10 MB"}</p>
+        <div className="actions">
+          <button className="primary" disabled={busy}
+            onClick={() => file ? extract(file) : picker.current?.click()}>
+            {busy ? <><LoaderCircle className="spin" /> Reading PDF…</> :
+              file ? <>Upload and extract <ArrowRight /></> : <><FolderOpen /> Browse files</>}
+          </button>
+          {file && <button disabled={busy} onClick={reset}><X size={17} /> Clear</button>}
+        </div>
+      </section>
+      {error && <p role="alert">{error}</p>}
+      <p className="privacy"><ShieldCheck size={17} /> Processed locally on your device. Use fictional reports only.</p>
+      <section className="samples">
+        <h2>Try a sample report</h2>
+        <div className="cards">
+          {samples.map(({ name, title, description, icon: Icon }) => (
+            <button key={name} disabled={busy} onClick={() => extract(name)}>
+              <span className="tile"><Icon size={23} /></span>
+              <span><strong>{title}</strong>{description}</span>
+              <ChevronRight size={17} />
+            </button>
+          ))}
+        </div>
+      </section>
+    </>
   );
 }

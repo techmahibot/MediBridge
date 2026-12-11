@@ -1,16 +1,25 @@
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 
+from app.controllers.account import router as account_router
 from app.controllers.reports import router as reports_router
 
-
 app = FastAPI(title="MediBridge")
+app.include_router(account_router)
 app.include_router(reports_router)
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
-    allow_methods=["GET", "POST"],
-)
+
+
+@app.middleware("http")
+async def local_only(request: Request, call_next):
+    origin = request.headers.get("origin")
+    if origin and origin not in {
+        "http://127.0.0.1:3000", "http://localhost:3000",
+        "http://127.0.0.1:8000", "http://localhost:8000",
+    }:
+        return JSONResponse({"detail": "Open the local app."}, status_code=403)
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @app.get("/api/v1/health")

@@ -1,0 +1,97 @@
+import { useEffect, useState } from "react";
+import { Plus, Trash2, X } from "lucide-react";
+import { request, type Account, type Report, type Row, type Save } from "./client";
+
+export function Review({ rows, title, today, save, pages }: Omit<Report,"date"|"id"> & {today:string; save:Save}) {
+  const [values, setValues] = useState(rows);
+  const [confirmed, setConfirmed] = useState(false);
+  function update(next: Row[]) {
+    setValues(next);
+    setConfirmed(false);
+  }
+  return <form className="stack panel" onSubmit={event => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    save("reports", { title:data.get("title"), collected:data.get("date"), pages, rows:values, confirmed });
+  }}>
+    <h2>Review before saving</h2>
+    <p>Check each row against the source text below. Only save your own results. Leave unknown ranges blank.</p>
+    <div className="pair">
+      <label>Report name<input required name="title" defaultValue={title} maxLength={150}/></label>
+      <label>Report date<input required name="date" type="date" max={today}/></label>
+    </div>
+    {!values.length && <p>No measurements selected. Add a row to enable comparisons or save the text alone.</p>}
+    {values.map((row, i) => <div className="fields" key={i}>
+      {(["name","value","unit","reference"] as const).map((key,j) => <label key={key}>
+        {["Test","Value","Unit","Range"][j]}
+        <input value={row[key]} required={key !== "reference"} onChange={e => update(values.map((v,k) => k === i ? {...v,[key]: e.target.value} : v))}/>
+      </label>)}
+      <label>Page<select value={row.page} onChange={e => update(values.map((v,k) => k === i ? {...v,page:Number(e.target.value)} : v))}>
+        {pages.map(p => <option key={p.page}>{p.page}</option>)}
+      </select></label>
+      <button type="button" aria-label={"Remove row "+(i+1)} onClick={() => update(values.filter((_,k) => k !== i))}><X size={18}/></button>
+    </div>)}
+    <button type="button" onClick={() => update([...values,{name:"",value:"",unit:"",reference:"",page:1}])}><Plus size={18}/>Add measurement</button>
+    <label className="check"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} required/>I checked the date and values against the report.</label>
+    <button className="primary" disabled={!confirmed}>Save report</button>
+  </form>;
+}
+
+export function History({user, save, recent=false}:{user:Account;save:Save;recent?:boolean}) {
+  if (!user.reports.length) return <p className="panel">Your saved reports will appear here.</p>;
+  return user.reports.slice(0,recent ? 3 : undefined).map(report =>
+    <details key={report.id} className="panel">
+      <summary>{report.title} · {report.date}</summary>
+      {report.rows.map(r => <p key={r.name}>{r.name} · <b>{r.value} {r.unit}</b> · Range {r.reference || "unavailable"} · Page {r.page}</p>)}
+      {report.pages.map(p => <div key={p.page}><h3>Source · Page {p.page}</h3><pre>{p.text}</pre></div>)}
+      {!recent && <button onClick={() => {
+        if (confirm("Delete this report and its measurements?")) save("records/"+report.id, {}, "DELETE");
+      }}><Trash2 size={16}/>Delete report</button>}
+    </details>);
+}
+
+type Change = {name:string;unit:string;previous:string;current:string;change:string;percent:string|null;ranges:string[]};
+type Comparison = {older:number;newer:number;changes:Change[]};
+
+export function Compare({reports}:{reports:Report[]}) {
+  const [first,setFirst] = useState(reports[1]?.id);
+  const [second,setSecond] = useState(reports[0]?.id);
+  const [result,setResult] = useState<Comparison>();
+  const [error,setError] = useState("");
+  useEffect(() => {
+    if (!first || !second || first === second) return;
+    let active = true;
+    request<Comparison>("compare?first="+first+"&second="+second)
+      .then(data => { if (active) setResult(data); })
+      .catch(e => { if (active) setError(e.message); });
+    return () => { active = false; };
+  }, [first,second]);
+  const label = (id:number) => {
+    const report = reports.find(r => r.id===id);
+    return report?.title+" · "+report?.date;
+  };
+  return <div className="left stack">
+    <h1>Compare reports</h1>
+    {reports.length < 2 ? <p>Save two reports with reviewed measurements to compare them here.</p> : <>
+      <div className="pair">{[first,second].map((id,i) =>
+        <label key={i}>Report {i+1}<select value={id} onChange={event=>{
+          setResult(undefined); setError("");
+          const change = i ? setSecond : setFirst;
+          change(Number(event.target.value));
+        }}>{reports.map(r => <option key={r.id} value={r.id}>{label(r.id)}</option>)}</select></label>)}</div>
+      {first === second && <p>Choose two different reports.</p>}
+      {error && <p role="alert">{error}</p>}
+      {result && <>
+        <p>{label(result.older)} → {label(result.newer)}</p>
+        <p>Only matching test names and units appear. Check the lab methods before interpreting changes. Same-day reports use the order saved.</p>
+        {!result.changes.length && <p>No matching measurements with the same units.</p>}
+        {result.changes.map(c => <div className="panel" key={c.name}>
+          <h2>{c.name}</h2>
+          <div className="row"><b>{c.previous} → {c.current} {c.unit}</b><b>{c.change} {c.unit} {c.percent && "("+c.percent+")"}</b></div>
+          <p>Ranges: {c.ranges.map(r => r || "unknown").join(" → ")}</p>
+          {c.ranges[0] !== c.ranges[1] && <strong>Reference ranges differ. Review with your clinician.</strong>}
+        </div>)}
+      </>}
+    </>}
+  </div>;
+}

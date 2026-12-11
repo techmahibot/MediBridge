@@ -1,43 +1,186 @@
 "use client";
 
+import { Activity, Apple, ChartNoAxesCombined, ChevronRight, FileText, House, LogOut, Pill, UserRound, Upload, HeartPulse, ShieldCheck } from "lucide-react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { identify, request, type Account, type Save } from "../views/client";
 import ReportUpload from "../views/ReportUpload";
-import { useEffect, useState } from "react";
+import { History, Compare } from "../views/History";
+import { Medicines, Food, Profile } from "../views/Wellness";
 
-export default function Home() {
-  const [status, setStatus] = useState("Checking API…");
+const sections = [
+  { name: "Overview", icon: House }, { name: "Reports", icon: FileText },
+  { name: "Compare", icon: ChartNoAxesCombined }, { name: "Medicines", icon: Pill },
+  { name: "Food assistant", icon: Apple }, { name: "Profile", icon: UserRound },
+];
 
+function syncTabs() {
+  const channel = new BroadcastChannel("medibridge-account");
+  channel.postMessage("changed");
+  channel.close();
+}
 
-  async function checkApi() {
+function Brand() {
+  return <div className="brand"><Activity aria-hidden="true" />MediBridge</div>;
+}
+
+function Auth({ refresh }: { refresh: () => Promise<void> }) {
+  const [signup, setSignup] = useState(false);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
     try {
-      const response = await fetch("http://127.0.0.1:8000/api/v1/health", {
-        cache: "no-store",
-        signal: AbortSignal.timeout(5000),
-      });
-      if (!response.ok || (await response.json()).ok !== true) throw new Error();
-      return "API connected";
-    } catch {
-      return "API offline";
+      const fields = Object.fromEntries(new FormData(event.currentTarget));
+      await request(signup ? "signup" : "login", fields);
+      syncTabs();
+      await refresh();
+    } catch (cause) {
+      setError((cause as Error).message);
+    } finally {
+      setBusy(false);
     }
   }
 
-  useEffect(() => {
-    let active = true;
-    checkApi().then(result => {
-      if (active) setStatus(result);
-    });
-    return () => { active = false; };
-  }, []);
+  return <div className="auth">
+    <aside>
+      <Brand />
+      <div className="pitch">
+        <h1>Your health,<br /><em>in one place.</em></h1>
+        <p>Compare lab results, keep track of medicines and explore everyday food choices.</p>
+        <div className="art" aria-hidden="true">
+          <div className="paper">
+            <HeartPulse size={36} /><b /><b />
+            <div className="bars">{[25,48,34,60,54,75,90].map(n => <i key={n} style={{height:n+"%"}} />)}</div>
+          </div>
+          <span><Pill size={36} /></span><span><Apple size={36} /></span>
+        </div>
+      </div>
+      <small><ShieldCheck size={18}/> Local prototype · Use fictional details only</small>
+    </aside>
+    <div className="authBox">
+      <form className="stack" onSubmit={submit}>
+        <h2>{signup ? "Create your account" : "Welcome back"}</h2>
+        <p>{signup ? "Set up your personal health dashboard." : "Sign in to your MediBridge account."}</p>
+        {signup && <label>Full name<input name="name" required maxLength={80} autoComplete="name" placeholder="Your name" /></label>}
+        <label>Email address<input name="email" required type="email" autoComplete="email" placeholder="you@example.com" /></label>
+        <label>Password<input name="password" type="password" minLength={8} maxLength={128} required autoComplete={signup ? "new-password" : "current-password"} placeholder="At least 8 characters" /></label>
+        {error && <p role="alert">{error}</p>}
+        <button className="primary" disabled={busy}>{busy ? "Please wait…" : signup ? "Create account" : "Sign in"}<ChevronRight /></button>
+        <div className="switch">{signup ? "Already registered?" : "New to MediBridge?"}
+          <button disabled={busy} type="button" onClick={() => { setSignup(!signup); setError(""); }}>{signup ? "Sign in" : "Sign up"}</button>
+        </div>
+      </form>
+    </div>
+  </div>;
+}
 
-  return (
-    <main>
-      <header>
-        <strong>MediBridge</strong>
-        <span role="status">{status}</span>
-        {status === "API offline" && (
-          <button onClick={() => checkApi().then(setStatus)}>Retry</button>
-        )}
-      </header>
-      <ReportUpload />
-    </main>
-  );
+export default function Home() {
+  const [user, setUser] = useState<Account | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [screen, setScreen] = useState("Overview");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  function navigate(name: string) {
+    setScreen(name);
+    setError("");
+    window.scrollTo(0, 0);
+  }
+  async function refresh() {
+    const account = await request<Account>("home");
+    identify(account.id);
+    setUser(account);
+  }
+  const clear = useCallback(() => {
+    identify();
+    setUser(null);
+    setScreen("Overview");
+    setError("");
+    window.scrollTo(0, 0);
+  }, []);
+  useEffect(() => {
+    request<Account>("home").then(account => {
+      identify(account.id);
+      setUser(account);
+    }).catch(() => identify()).finally(() => setLoading(false));
+    window.addEventListener("signed-out", clear);
+    const channel = new BroadcastChannel("medibridge-account");
+    channel.onmessage = () => window.location.reload();
+    return () => {
+      channel.close();
+      window.removeEventListener("signed-out", clear);
+    };
+  }, [clear]);
+
+  useEffect(() => {
+    if (!user) return;
+    const timer = setInterval(() => {
+      const date = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Kolkata" });
+      if (user.today !== date) request<Account>("home").then(setUser).catch(() => setError("Refresh to update today’s date."));
+    }, 30000);
+    return () => clearInterval(timer);
+  }, [user]);
+
+  const save: Save = async (path, data, method) => {
+    setBusy(true);
+    setError("");
+    try {
+      await request(path, data, method);
+      if (path === "logout") { syncTabs(); return clear(); }
+      await refresh();
+      if (path === "reports") navigate("Reports");
+      return true;
+    } catch (cause) {
+      setError((cause as Error).message);
+      window.scrollTo(0, 0);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (loading) return <main>Opening MediBridge…</main>;
+  if (!user) return <Auth refresh={refresh} />;
+  const taken = user.medicines.filter(m => m.days.includes(user.today)).length;
+  return <>
+    <header><div className="bar">
+      <Brand />
+      <button className="avatar" onClick={() => navigate("Profile")}>{user.name.slice(0,1).toUpperCase()}</button>
+      <button onClick={() => save("logout", {})} disabled={busy}><LogOut size={18}/>Sign out</button>
+    </div></header>
+    <div className="workspace">
+      <nav>{sections.map(({name,icon:Icon}) =>
+        <button key={name} aria-current={screen === name ? "page" : undefined} onClick={() => navigate(name)}><Icon size={20}/>{name}</button>
+      )}</nav>
+      <main className="workspaceMain">
+        {error && <p role="alert">{error}</p>}
+        <fieldset disabled={busy}>
+          {screen === "Overview" && <div className="left">
+            <p className="eyebrow">{new Date(user.today+"T12:00:00").toLocaleDateString("en-IN", { weekday:"long", day:"numeric", month:"long" })}</p>
+            <h1>Hello, {user.name.split(" ")[0]}</h1>
+            <div className="hero">
+              <div><h2>Lab reports</h2><p>{user.reports.length ? user.reports.length + " saved · Latest from " + user.reports[0].date : "Upload your first report to start a history."}</p></div>
+              <button className="primary" onClick={() => navigate("Upload")}><Upload />Upload report</button>
+            </div>
+            <div className="shortcuts">
+              <button onClick={() => navigate("Medicines")}><Pill/><strong>Today’s medicines</strong>{taken} of {user.medicines.length} logged</button>
+              <button onClick={() => navigate("Compare")}><ChartNoAxesCombined/><strong>Compare reports</strong>Review changes by date</button>
+              <button onClick={() => navigate("Food assistant")}><Apple/><strong>Food assistant</strong>Ask about everyday meals</button>
+            </div>
+            <h2>Recent reports</h2>
+            <History user={user} save={save} recent />
+          </div>}
+          {screen === "Upload" && <ReportUpload today={user.today} save={save} />}
+          {screen === "Reports" && <div className="left"><div className="row"><h1>Reports</h1><button className="primary" onClick={() => navigate("Upload")}><Upload />Upload report</button></div><History user={user} save={save}/></div>}
+          {screen === "Compare" && <Compare reports={user.reports} />}
+          {screen === "Medicines" && <Medicines user={user} save={save}/>}
+          {screen === "Food assistant" && <Food />}
+          {screen === "Profile" && <Profile user={user} save={save}/>}
+        </fieldset>
+        <footer>Local demo · Use fictional information only. For education and tracking, not diagnosis or treatment.</footer>
+      </main>
+    </div>
+  </>;
 }
