@@ -1,5 +1,6 @@
 export type Page = { page: number; text: string };
-export type Row = { name: string; value: string; unit: string; reference: string; page: number };
+export type RangeStatus = "above" | "below" | "within" | "unknown";
+export type Row = { status?: RangeStatus; name: string; value: string; unit: string; reference: string; page: number };
 export type Report = { id: number; title: string; date: string; rows: Row[]; pages: Page[] };
 export type Medicine = { id: number; name: string; time: string; note: string; days: string[]; streak: number };
 export type Account = {

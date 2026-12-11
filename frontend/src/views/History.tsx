@@ -1,10 +1,33 @@
 import { useEffect, useState } from "react";
 import { Plus, Trash2, X } from "lucide-react";
-import { request, type Account, type Report, type Row, type Save } from "./client";
+import { request, type Account, type Report, type RangeStatus, type Row, type Save } from "./client";
+
+const rangeLabels = {
+  above: "↑ Above reported range",
+  below: "↓ Below reported range",
+  within: "Within reported range",
+  unknown: "Unable to assess",
+};
+
+function RangeLabel({status}: {status: RangeStatus}) {
+  return <span className={"rangeLabel " + status}>{rangeLabels[status]}</span>;
+}
 
 export function Review({ rows, title, today, save, pages }: Omit<Report,"date"|"id"> & {today:string; save:Save}) {
   const [values, setValues] = useState(rows);
   const [confirmed, setConfirmed] = useState(false);
+  const [preview, setPreview] = useState<{rows: Row[]; statuses?: RangeStatus[]}>();
+  useEffect(() => {
+    if (!values.length) return;
+    let active = true;
+    const timer = setTimeout(() => {
+      request<RangeStatus[]>("reports/range-check", values)
+        .then(statuses => { if (active) setPreview({rows:values, statuses}); })
+        .catch(() => { if (active) setPreview({rows:values}); });
+    }, 200);
+    return () => { active = false; clearTimeout(timer); };
+  }, [values]);
+
   function update(next: Row[]) {
     setValues(next);
     setConfirmed(false);
@@ -15,13 +38,18 @@ export function Review({ rows, title, today, save, pages }: Omit<Report,"date"|"
     save("reports", { title:data.get("title"), collected:data.get("date"), pages, rows:values, confirmed });
   }}>
     <h2>Review before saving</h2>
-    <p>Check each row against the source text below. Only save your own results. Leave unknown ranges blank.</p>
+    <p>Check each row against the source text below. Only save your own results. Labels update as you edit. Leave unknown ranges blank.</p>
     <div className="pair">
       <label>Report name<input required name="title" defaultValue={title} maxLength={150}/></label>
       <label>Report date<input required name="date" type="date" max={today}/></label>
     </div>
     {!values.length && <p>No measurements selected. Add a row to enable comparisons or save the text alone.</p>}
     {values.map((row, i) => <div className="fields" key={i}>
+      <div className="rangePreview">
+        {preview?.rows === values && preview.statuses?.[i]
+          ? <RangeLabel status={preview.statuses[i]} />
+          : <small>{preview?.rows === values ? "Range check unavailable" : "Checking range…"}</small>}
+      </div>
       {(["name","value","unit","reference"] as const).map((key,j) => <label key={key}>
         {["Test","Value","Unit","Range"][j]}
         <input value={row[key]} required={key !== "reference"} onChange={e => update(values.map((v,k) => k === i ? {...v,[key]: e.target.value} : v))}/>
@@ -42,7 +70,11 @@ export function History({user, save, recent=false}:{user:Account;save:Save;recen
   return user.reports.slice(0,recent ? 3 : undefined).map(report =>
     <details key={report.id} className="panel">
       <summary>{report.title} · {report.date}</summary>
-      {report.rows.map(r => <p key={r.name}>{r.name} · <b>{r.value} {r.unit}</b> · Range {r.reference || "unavailable"} · Page {r.page}</p>)}
+      {report.rows.map(r => <div key={r.name} className="readingResult">
+        <strong>{r.name} · {r.value} {r.unit}</strong>
+        <RangeLabel status={r.status ?? "unknown"} />
+        <small>Reported range {r.reference || "unavailable"} · Page {r.page}</small>
+      </div>)}
       {report.pages.map(p => <div key={p.page}><h3>Source · Page {p.page}</h3><pre>{p.text}</pre></div>)}
       {!recent && <button onClick={() => {
         if (confirm("Delete this report and its measurements?")) save("records/"+report.id, {}, "DELETE");

@@ -1,7 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException, Response, UploadFile
+from typing import Annotated
+
+from pydantic import BaseModel
+from fastapi import Body, APIRouter, Depends, HTTPException, Response, UploadFile
 
 from app.store import current_user
 from app.services.history import extract_rows
+from app.services.ranges import Status, range_status
 
 from app.services.pdf_service import extract_pages
 
@@ -26,3 +30,13 @@ def upload_report(file: UploadFile, response: Response):
         return {"pages": pages, "rows": extract_rows(pages)}
     except ValueError as error:
         raise HTTPException(422, str(error)) from error
+
+class RangeInput(BaseModel):
+    value: str
+    unit: str
+    reference: str
+
+
+@router.post("/range-check")
+def check_ranges(rows: Annotated[list[RangeInput], Body(max_length=500)]) -> list[Status]:
+    return [range_status(row.value, row.unit, row.reference) for row in rows]

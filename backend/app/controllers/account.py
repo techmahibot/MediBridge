@@ -7,6 +7,7 @@ from argon2.exceptions import VerifyMismatchError
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.services.ranges import range_status
 from app.services.food import answer
 from app.services.history import Reading, comparison, streak
 from app.services.pdf_service import ReportPage
@@ -90,6 +91,9 @@ def home(owner: int = Depends(current_user)):
         db.execute("BEGIN")
         profile = decode(db.execute("SELECT profile FROM users WHERE id=?", (owner,)).fetchone()[0])
         reports = records(db, owner, "reports")
+        for report in reports:
+            for row in report["rows"]:
+                row["status"] = range_status(row["value"], row["unit"], row["reference"])
         medicines = records(db, owner, "medicines")
         for med in medicines:
             days = {r[0] for r in db.execute("SELECT day FROM logs WHERE medicine=?", (med["id"],))}
