@@ -38,4 +38,16 @@ SQLite data and a local encryption key live in backend/private (ignored by Git).
 
 The Vercel deployment serves both Next.js and FastAPI from the same origin. The hosted API uses a separate Neon PostgreSQL database and a Vercel production secret named MEDIBRIDGE_RECORD_KEY. Keep this key across deployments. The hosted upload limit is 4 MB. The food assistant uses saved guidance when the local Ollama service is unavailable.
 
-To update the existing deployment, stage the source with `sh scripts/prepare-vercel.sh /path/to/staging`, then run `vercel link --project medibridge` and `vercel deploy --prod` in that staging directory. Account data, keys and virtual environments stay outside the deployment.
+The repository disables automatic Vercel builds. The deployment script packages Next.js and FastAPI together and generates the configuration used by the existing `medibridge` project.
+
+From the repository root, stage a fresh directory and deploy it to the existing project.
+
+```sh
+stage_dir=$(mktemp -d)
+sh scripts/prepare-vercel.sh "$stage_dir"
+cd "$stage_dir"
+npx --yes vercel link --project medibridge
+npx --yes vercel deploy --prod
+```
+
+Verify the URL printed by Vercel. If Vercel is holding the production domain on a rollback, promote the verified deployment from the Vercel dashboard. Account data, keys and virtual environments stay outside the deployment.
