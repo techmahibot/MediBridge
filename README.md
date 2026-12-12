@@ -50,4 +50,4 @@ npx --yes vercel link --project medibridge
 npx --yes vercel deploy --prod
 ```
 
-Verify the URL printed by Vercel. If Vercel is holding the production domain on a rollback, promote the verified deployment from the Vercel dashboard. Account data, keys and virtual environments stay outside the deployment.
+From the repository root, run `sh scripts/check-deployment.sh https://medibridge-fawn-three.vercel.app` to verify production. Pass a preview URL instead to check a publicly accessible preview. If Vercel is holding the production domain on a rollback, promote the verified deployment from the Vercel dashboard. Account data, keys and virtual environments stay outside the deployment.
