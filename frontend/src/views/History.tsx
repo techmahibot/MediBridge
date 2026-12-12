@@ -65,16 +65,35 @@ export function Review({ rows, title, today, save, pages }: Omit<Report,"date"|"
   </form>;
 }
 
+const groupOrder: RangeStatus[] = ["above", "below", "within", "unknown"];
+
+function ReportReadings({ rows }: { rows: Row[] }) {
+  if (!rows.length) return <p>This report has no reviewed measurements.</p>;
+  const groups: Record<RangeStatus, Row[]> = { above: [], below: [], within: [], unknown: [] };
+  for (const row of rows) groups[row.status ?? "unknown"].push(row);
+  return <div className="reportReadings">
+    {groupOrder.map(status => {
+      const rows = groups[status];
+      if (!rows.length) return null;
+      return <section key={status} aria-label={rangeLabels[status]}>
+        <h3><RangeLabel status={status} /> <span>({rows.length})</span></h3>
+        <ul>
+          {rows.map(row => <li key={row.name} className="readingResult">
+            <strong>{row.name} · {row.value} {row.unit}</strong>
+            <small>Reported range {row.reference || "unavailable"} · Page {row.page}</small>
+          </li>)}
+        </ul>
+      </section>;
+    })}
+  </div>;
+}
+
 export function History({user, save, recent=false}:{user:Account;save:Save;recent?:boolean}) {
   if (!user.reports.length) return <p className="panel">Your saved reports will appear here.</p>;
   return user.reports.slice(0,recent ? 3 : undefined).map(report =>
     <details key={report.id} className="panel">
       <summary>{report.title} · {report.date}</summary>
-      {report.rows.map(r => <div key={r.name} className="readingResult">
-        <strong>{r.name} · {r.value} {r.unit}</strong>
-        <RangeLabel status={r.status ?? "unknown"} />
-        <small>Reported range {r.reference || "unavailable"} · Page {r.page}</small>
-      </div>)}
+      <ReportReadings rows={report.rows} />
       {report.pages.map(p => <div key={p.page}><h3>Source · Page {p.page}</h3><pre>{p.text}</pre></div>)}
       {!recent && <button onClick={() => {
         if (confirm("Delete this report and its measurements?")) save("records/"+report.id, {}, "DELETE");
