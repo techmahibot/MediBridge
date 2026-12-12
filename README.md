@@ -1,5 +1,7 @@
 # MediBridge
 
+[Open the live demo](https://medibridge-fawn-three.vercel.app)
+
 A local web prototype for fictional accounts, lab reports, medicine check-ins and general food education. Use synthetic data only.
 
 ## Run locally
