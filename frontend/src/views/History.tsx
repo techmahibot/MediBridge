@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Plus, Trash2, X } from "lucide-react";
+import { createPortal, flushSync } from "react-dom";
+import { Plus, Printer, Trash2, X } from "lucide-react";
 import { request, type Account, type Report, type RangeStatus, type Row, type Save } from "./client";
 
 const rangeLabels = {
@@ -89,16 +90,42 @@ function ReportReadings({ rows }: { rows: Row[] }) {
 }
 
 export function History({user, save, recent=false}:{user:Account;save:Save;recent?:boolean}) {
+  const [printReport, setPrintReport] = useState<Report | null>(null);
+
+  useEffect(() => {
+    const clearSummary = () => setPrintReport(null);
+    window.addEventListener("afterprint", clearSummary);
+    return () => window.removeEventListener("afterprint", clearSummary);
+  }, []);
+
+  function printSummary(report: Report) {
+    flushSync(() => setPrintReport(report));
+    window.print();
+  }
+
   if (!user.reports.length) return <p className="panel">Your saved reports will appear here.</p>;
-  return user.reports.slice(0,recent ? 3 : undefined).map(report =>
+  return <>
+    {user.reports.slice(0,recent ? 3 : undefined).map(report =>
     <details key={report.id} className="panel">
       <summary>{report.title} · {report.date}</summary>
+      <button type="button" onClick={() => printSummary(report)}><Printer size={18} />Print summary</button>
       <ReportReadings rows={report.rows} />
       {report.pages.map(p => <div key={p.page}><h3>Source · Page {p.page}</h3><pre>{p.text}</pre></div>)}
       {!recent && <button onClick={() => {
         if (confirm("Delete this report and its measurements?")) save("records/"+report.id, {}, "DELETE");
       }}><Trash2 size={16}/>Delete report</button>}
-    </details>);
+    </details>)}
+    {printReport && createPortal(
+      <section className="printReport">
+        <p>MediBridge · Report summary</p>
+        <h1>{printReport.title}</h1>
+        <p>Report date {printReport.date}</p>
+        <ReportReadings rows={printReport.rows} />
+        <p>Page numbers refer to the original report. Bring the original when discussing these results with your clinician.</p>
+      </section>,
+      document.body,
+    )}
+  </>;
 }
 
 type Change = {name:string;unit:string;previous:string;current:string;change:string;percent:string|null;ranges:string[]};
