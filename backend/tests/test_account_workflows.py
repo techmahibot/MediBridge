@@ -1,0 +1,82 @@
+from datetime import date, timedelta
+
+import pytest
+from cryptography.fernet import Fernet
+from fastapi.testclient import TestClient
+
+
+@pytest.fixture
+def accounts(tmp_path, monkeypatch):
+    monkeypatch.delenv("VERCEL", raising=False)
+    monkeypatch.delenv("MEDIBRIDGE_POSTGRES_URL", raising=False)
+    monkeypatch.delenv("MEDIBRIDGE_WEB_ORIGIN", raising=False)
+    monkeypatch.setenv("MEDIBRIDGE_DATA", str(tmp_path))
+    from app import store
+    from app.main import app
+
+    monkeypatch.setattr(store, "folder", tmp_path)
+    monkeypatch.setattr(store, "cipher", Fernet(Fernet.generate_key()))
+    with store.database() as db:
+        db.executescript(store.schema)
+
+    with TestClient(app) as owner, TestClient(app) as other:
+        for client, name in [(owner, "owner"), (other, "other")]:
+            response = client.post("/api/v1/signup", json={
+                "name": name, "email": f"{name}@example.invalid", "password": "test-password",
+            })
+            assert response.status_code == 200
+        yield owner, other
+
+
+def test_save_and_compare_reviewed_reports(accounts):
+    owner, other = accounts
+    today = date.fromisoformat(owner.get("/api/v1/home").json()["today"])
+    payload = {
+        "title": "Fictional CBC",
+        "collected": (today - timedelta(days=1)).isoformat(),
+        "confirmed": False,
+        "pages": [{"page": 2, "text": "Haemoglobin | 10.5 | g/dL | 12-15"}],
+        "rows": [{"name": "Haemoglobin", "value": "10.5", "unit": "g/dL", "reference": "12-15", "page": 2}],
+    }
+    assert owner.post("/api/v1/reports", json=payload).status_code == 422
+    assert owner.get("/api/v1/home").json()["reports"] == []
+    payload["confirmed"] = True
+    older = owner.post("/api/v1/reports", json=payload).json()["id"]
+    payload["rows"][0]["value"] = "12"
+    payload["collected"] = today.isoformat()
+    newer = owner.post("/api/v1/reports", json=payload).json()["id"]
+    saved = owner.get("/api/v1/home").json()["reports"]
+    assert [(row["id"], row["rows"][0]["status"]) for row in saved] == [(newer, "within"), (older, "below")]
+    assert saved[0]["rows"][0]["page"] == 2
+    params = {"first": newer, "second": older}
+    comparison = owner.get("/api/v1/compare", params=params).json()
+    assert (comparison["older"], comparison["newer"]) == (older, newer)
+    assert comparison["changes"][0]["change"] == "+1.5"
+    assert other.get("/api/v1/compare", params=params).status_code == 400
+    assert other.get("/api/v1/home").json()["reports"] == []
+
+
+def test_medicine_check_in_is_private_and_idempotent(accounts):
+    owner, other = accounts
+    day = owner.get("/api/v1/home").json()["today"]
+    medicine = owner.post("/api/v1/medicines", json={
+        "name": "Demo medicine", "time": "08:00", "note": "",
+    }).json()["id"]
+    path = f"/api/v1/medicines/{medicine}"
+    check_in = {"day": day, "taken": True}
+    assert other.put(path, json=check_in).status_code == 404
+    for _ in range(2):
+        assert owner.put(path, json=check_in).status_code == 200
+    logged = owner.get("/api/v1/home").json()["medicines"][0]
+    assert (logged["days"], logged["streak"]) == ([day], 1)
+    assert owner.put(path, json={**check_in, "taken": False}).status_code == 200
+    assert owner.get("/api/v1/home").json()["medicines"][0]["streak"] == 0
+
+
+def test_missed_day_breaks_streak():
+    from app.services.history import streak
+
+    today = date(2026, 12, 12)
+    assert streak({"2026-12-10", "2026-12-11"}, today) == 2
+    assert streak({"2026-12-10", "2026-12-12"}, today) == 1
+    assert streak({"2026-12-10"}, today) == 0
