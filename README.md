@@ -1,12 +1,65 @@
 # MediBridge
 
-[Open the live demo](https://medibridge-fawn-three.vercel.app)
+**An end-to-end web app for reviewing lab reports, comparing results over time, and tracking daily medicine check-ins.**
 
-A local web prototype for fictional accounts, lab reports, medicine check-ins and general food education. Use synthetic data only.
+[Try the live demo](https://medibridge-fawn-three.vercel.app) · [Follow the walkthrough](#two-minute-demo) · [Explore the architecture](#architecture) · [Run locally](#run-locally)
+
+I built MediBridge as a solo full-stack project around a common problem. Lab results arrive as PDFs, and comparing two reports means finding the same measurement, checking the units, and reading each lab's printed range. MediBridge brings those steps into one review screen and keeps the original page number next to every measurement.
+
+![MediBridge report screen showing fictional CBC results grouped by the ranges printed on the report](docs/screenshots/report-review.png)
+
+## Two-minute demo
+
+Use fictional details and the samples built into the app.
+
+1. **Review a report.** After signing up, go to **Reports → Upload report → Standard CBC**. Check the readings, enter a collection date, and save. The synthetic sample shows platelets above the reported range, haemoglobin below it, and WBC within it.
+2. **Compare two reports.** Save **Missing range** with a different date. Open it to see **Unable to assess** beside haemoglobin, then use **Compare** to see which measurements can be compared across both reports.
+3. **Share or track.** Select **Print summary** to save a PDF with source page numbers. In **Medicines**, add a fictional medicine and mark it as taken to see the daily streak. Use **Undo** to reverse the check-in.
+
+**Scanned PDF demo.** Run the repository locally and choose **Scanned CBC**. The app labels pages read by OCR and lets you open the original PDF beside the review workflow. OCR is available in the repository and awaits deployment to the live demo.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    U["User in browser"] --> F["Next.js and TypeScript"]
+    F -->|"Same-origin /api/v1"| A["FastAPI"]
+    A --> P["PDF extraction"]
+    P -->|"Selectable text"| N["PyMuPDF"]
+    P -->|"Page has no selectable text"| O["Tesseract OCR"]
+    N --> R["Editable review with source page numbers"]
+    O --> R
+    R -->|"User confirms and saves"| A
+    A --> D["SQLite locally or Neon PostgreSQL on Vercel"]
+```
+
+**Stack.** Next.js, React and TypeScript for the UI. FastAPI and Pydantic for the API. PyMuPDF and Tesseract for report extraction. SQLite for local development and Neon PostgreSQL for hosted persistence.
+
+## Engineering decisions
+
+| Decision | Why it matters |
+| --- | --- |
+| **Review before saving** | OCR can misread a decimal or unit. Users see the extracted text, can open the original PDF, and confirm editable readings before those values enter their history. |
+| **Deterministic range checks** | The API uses decimal arithmetic and the range printed on that report. A missing, ambiguous, or incompatible range yields **Unable to assess**. Comparisons pair measurements by test name and unit. |
+| **Server-side account boundaries** | Account-scoped queries keep reports and medicine logs separate. Passwords use Argon2id, sessions use HTTP-only cookies, and profile, report, and medicine details are encrypted before storage. |
+| **Idempotent daily check-ins** | A database constraint allows one check-in per medicine and date. Repeated taps cannot inflate the streak. Check-ins use India time. |
+| **Same-origin deployment** | Next.js and FastAPI share one Vercel URL. After a Git-triggered build returned a 404, I added a deployment guard and a smoke script that checks the homepage, API, sample PDF, and signed-out dashboard response. |
+
+**Food assistant.** Local Ollama maps everyday food questions to a fixed set of suggestions. The hosted demo serves saved guidance. [WHO healthy diet guidance](https://www.who.int/news-room/fact-sheets/detail/healthy-diet)
+
+## Verification and scope
+
+The latest backend run passed **24 tests**. The suite covers scanned and mixed PDFs, range boundaries, unconfirmed report saves, account isolation, report comparisons, and duplicate medicine check-ins. [See the tests](backend/tests)
+
+- **PDF support** covers selectable text and English OCR for up to five scanned pages per upload. Automatic row extraction expects four columns separated by vertical bars. Other layouts can be reviewed and entered manually.
+- **Data scope** is fictional demo data. The app stores source text and reviewed readings. The original PDF is available during review. Clinical interpretation belongs with a qualified professional.
+- **Next improvements** are broader lab layouts, varied scans for OCR evaluation, and account recovery.
 
 ## Run locally
 
-Start from the project root in two terminals on macOS. The first setup uses Python 3.15 and Node.js 25.
+From the repository root, use two terminals. The project has been tested locally with Python 3.15 and Node.js 25.
+
+**Terminal 1 · API**
 
 ```sh
 cd backend
@@ -15,41 +68,26 @@ python3 -m venv .venv
 .venv/bin/python -m uvicorn app.main:app --reload
 ```
 
+**Terminal 2 · Web**
+
 ```sh
 cd frontend
 npm ci
 npm run dev -- --hostname 127.0.0.1
 ```
 
-Visit http://127.0.0.1:3000 and select Sign up. The frontend proxies /api/v1 to the local API on port 8000. Keep the samples directory alongside frontend.
+[Open the app locally](http://127.0.0.1:3000) · [Open FastAPI docs](http://127.0.0.1:8000/docs)
 
-## Walkthrough
+Run `.venv/bin/python -m pytest -q` from `backend`. Run `npm run lint` and `npm run build` from `frontend`.
 
-1. Sign up with fictional details. In **Reports**, select **Upload report** and open **Standard CBC**. Review the values, enter a collection date and save it.
-2. Open the saved report. The fictional CBC shows platelets above the reported range, haemoglobin below it and WBC within it. Select **Print summary** to print or save a PDF with page references.
-3. Save the **Missing range** sample with a second date. Confirm that its haemoglobin range shows **Unable to assess**. In **Compare**, select both reports. Comparison matches test names and units. Check lab methods before interpreting changes.
-4. Add a fictional medicine in **Medicines**, then select **Mark as taken**. Confirm that the streak reads one day and try **Undo**. The app uses India time for daily check-ins.
-5. Ask the **Food assistant** about an everyday food choice. Local Ollama selects from suggestions based on [WHO healthy diet guidance](https://www.who.int/news-room/fact-sheets/detail/healthy-diet). The hosted demo serves saved guidance.
+The English OCR model ships with the backend. [Tesseract model source](https://github.com/tesseract-ocr/tessdata_fast/tree/4.1.0) · [Model license](backend/app/tessdata/LICENSE) · [Mobile medicine tracker screenshot](docs/screenshots/medicine-streak.png)
 
-![Fictional lab report grouped by reported range](docs/screenshots/report-review.png)
+<details>
+<summary>Vercel deployment and storage</summary>
 
-![Medicine check-in and one-day streak on mobile](docs/screenshots/medicine-streak.png)
+The hosted demo uses a dedicated Neon PostgreSQL database and the Vercel production secret `MEDIBRIDGE_RECORD_KEY`. Keep the same key across deployments. The hosted PDF size limit is 4 MB. Local SQLite data and its key live in Git-ignored `backend/private`.
 
-Automatic row extraction expects four columns separated by vertical bars. You can enter other readings manually. For an image-only PDF, the app runs English OCR on pages without selectable text, up to five per upload. Try **Scanned CBC** and use **Open original PDF** to verify dates, decimals, units and ranges. Other report layouts may still require manual entry.
-
-The bundled English OCR model is from [Tesseract tessdata_fast 4.1.0](https://github.com/tesseract-ocr/tessdata_fast/tree/4.1.0). Its license is in `backend/app/tessdata/LICENSE`. OCR runs in the MediBridge backend.
-
-## Local storage
-
-SQLite data and a local encryption key live in backend/private (ignored by Git). Keep them together. Profiles, report contents and medicine details are encrypted. Check-in dates and other database metadata remain visible. The key resides on the same computer. Use a private development machine. Passwords use Argon2id. Browser sessions expire after 24 hours. This demo lacks email verification, password recovery and production hosting controls.
-
-## Hosted demo
-
-The Vercel deployment serves both Next.js and FastAPI from the same origin. The hosted API uses a separate Neon PostgreSQL database and a Vercel production secret named MEDIBRIDGE_RECORD_KEY. Keep this key across deployments. The hosted upload limit is 4 MB. The food assistant uses saved guidance when the local Ollama service is unavailable.
-
-The repository disables automatic Vercel builds. The deployment script packages Next.js and FastAPI together and generates the configuration used by the existing `medibridge` project.
-
-From the repository root, stage a fresh directory and deploy it to the existing project.
+Git-triggered Vercel deployments are disabled. From the repository root, stage Next.js and FastAPI together and deploy to the existing project.
 
 ```sh
 stage_dir=$(mktemp -d)
@@ -59,4 +97,6 @@ npx --yes vercel link --project medibridge
 npx --yes vercel deploy --prod
 ```
 
-From the repository root, run `sh scripts/check-deployment.sh https://medibridge-fawn-three.vercel.app` to verify production. Pass a preview URL instead to check a publicly accessible preview. If Vercel is holding the production domain on a rollback, promote the verified deployment from the Vercel dashboard. Account data, keys and virtual environments stay outside the deployment.
+From the repository root, run `sh scripts/check-deployment.sh https://medibridge-fawn-three.vercel.app` to check the public deployment. If the domain remains on a rollback, verify the new deployment and promote it in the Vercel dashboard.
+
+</details>
