@@ -5,5 +5,5 @@ export async function GET(request: Request) {
   const name = new URL(request.url).searchParams.get("name");
   if (!name || !samples.includes(name)) return new Response(null, { status: 404 });
 
-  return Response.redirect(new URL("/samples/" + name, request.url), 307);
+  return new Response(null, { status: 307, headers: { Location: "/samples/" + name } });
 }
