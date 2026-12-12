@@ -25,10 +25,17 @@ Visit http://127.0.0.1:3000 and select Sign up. The frontend proxies /api/v1 to 
 
 ## Walkthrough
 
-1. Upload a text PDF or open Standard CBC. Check the readings and enter a collection date. Confirm and save. The app stores source text and reviewed rows, not the original PDF.
-2. Save a second dated sample. Compare matches identical test names (ignoring case) and units. Check the testing methods yourself. Automatic row extraction expects four columns split with vertical bars. Enter other rows manually. Scans require OCR.
-3. Add a medicine with a daily time in IST. Mark as taken or undo today's entry. A missed full day breaks the streak. Check-ins do not change prescriptions or send notifications.
-4. The food assistant uses local Ollama with qwen2.5:3b to select a general topic from a fixed set of answers based on [WHO healthy diet guidance](https://www.who.int/news-room/fact-sheets/detail/healthy-diet). It sends only the question to the local model. Suggested prompts have saved answers if Ollama is offline.
+1. Sign up with fictional details. In **Reports**, select **Upload report** and open **Standard CBC**. Review the values, enter a collection date and save it.
+2. Open the saved report. The fictional CBC shows platelets above the reported range, haemoglobin below it and WBC within it. Select **Print summary** to print or save a PDF with page references.
+3. Save the **Missing range** sample with a second date. Confirm that its haemoglobin range shows **Unable to assess**. In **Compare**, select both reports. Comparison matches test names and units. Check lab methods before interpreting changes.
+4. Add a fictional medicine in **Medicines**, then select **Mark as taken**. Confirm that the streak reads one day and try **Undo**. The app uses India time for daily check-ins.
+5. Ask the **Food assistant** about an everyday food choice. Local Ollama selects from suggestions based on [WHO healthy diet guidance](https://www.who.int/news-room/fact-sheets/detail/healthy-diet). The hosted demo serves saved guidance.
+
+![Fictional lab report grouped by reported range](docs/screenshots/report-review.png)
+
+![Medicine check-in and one-day streak on mobile](docs/screenshots/medicine-streak.png)
+
+Automatic row extraction expects four columns separated by vertical bars. You can enter other readings manually. Scanned PDFs require OCR.
 
 ## Local storage
 
