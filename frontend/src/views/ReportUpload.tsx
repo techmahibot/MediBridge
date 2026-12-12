@@ -13,10 +13,12 @@ const samples = [
   { name: "03-typo.pdf", title: "Value typo", description: "Incorrect decimal placement", icon: PencilLine },
 ];
 
+const maxUploadMB = process.env.NEXT_PUBLIC_HOSTED === "1" ? 4 : 10;
+
 function validateFile(file: File) {
   if (file.type !== "application/pdf") return "Choose a PDF file.";
   if (!file.size) return "The file is empty. Choose another PDF.";
-  if (file.size > 10 * 1024 * 1024) return "Choose a PDF of 10 MB or less.";
+  if (file.size > maxUploadMB * 1024 * 1024) return `Choose a PDF of ${maxUploadMB} MB or less.`;
   return "";
 }
 
@@ -123,7 +125,7 @@ export default function ReportUpload({today, save}: {today:string; save:Save}) {
           <div className="uploadIcon"><Upload size={20} /></div>
         </div>
         <h2>{file ? file.name : "Drag and drop your PDF here"}</h2>
-        <p>{file ? Math.ceil(file.size / 1024) + " KB · PDF" : "Text-based PDF · Up to 10 MB"}</p>
+        <p>{file ? Math.ceil(file.size / 1024) + " KB · PDF" : `Text-based PDF · Up to ${maxUploadMB} MB`}</p>
         <div className="actions">
           <button className="primary" disabled={busy}
             onClick={() => file ? extract(file) : picker.current?.click()}>
@@ -134,7 +136,7 @@ export default function ReportUpload({today, save}: {today:string; save:Save}) {
         </div>
       </section>
       {error && <p role="alert">{error}</p>}
-      <p className="privacy"><ShieldCheck size={17} /> Processed locally on your device. Use fictional reports only.</p>
+      <p className="privacy"><ShieldCheck size={17} /> Use fictional reports only.</p>
       <section className="samples">
         <h2>Try a sample report</h2>
         <div className="cards">

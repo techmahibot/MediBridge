@@ -31,3 +31,9 @@ Visit http://127.0.0.1:3000 and select Sign up. The frontend proxies /api/v1 to 
 ## Local storage
 
 SQLite data and a local encryption key live in backend/private (ignored by Git). Keep them together. Profiles, report contents and medicine details are encrypted. Check-in dates and other database metadata remain visible. The key resides on the same computer. Use a private development machine. Passwords use Argon2id. Browser sessions expire after 24 hours. This demo lacks email verification, password recovery and production hosting controls.
+
+## Hosted demo
+
+The Vercel deployment serves both Next.js and FastAPI from the same origin. The hosted API uses a separate Neon PostgreSQL database and a Vercel production secret named MEDIBRIDGE_RECORD_KEY. Keep this key across deployments. The hosted upload limit is 4 MB. The food assistant uses saved guidance when the local Ollama service is unavailable.
+
+To update the existing deployment, stage the source with `sh scripts/prepare-vercel.sh /path/to/staging`, then run `vercel link --project medibridge` and `vercel deploy --prod` in that staging directory. Account data, keys and virtual environments stay outside the deployment.

@@ -1,3 +1,5 @@
+import os
+
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
@@ -12,11 +14,17 @@ app.include_router(reports_router)
 @app.middleware("http")
 async def local_only(request: Request, call_next):
     origin = request.headers.get("origin")
-    if origin and origin not in {
+    allowed_origins = {
         "http://127.0.0.1:3000", "http://localhost:3000",
         "http://127.0.0.1:8000", "http://localhost:8000",
-    }:
-        return JSONResponse({"detail": "Open the local app."}, status_code=403)
+    }
+    if os.getenv("VERCEL"):
+        allowed_origins = {"https://" + host for name in ("VERCEL_URL", "VERCEL_PROJECT_PRODUCTION_URL")
+                           if (host := os.getenv(name))}
+    if public_origin := os.getenv("MEDIBRIDGE_WEB_ORIGIN"):
+        allowed_origins = {public_origin.rstrip("/")}
+    if origin and origin not in allowed_origins:
+        return JSONResponse({"detail": "Open the MediBridge app."}, status_code=403)
     response = await call_next(request)
     response.headers["Cache-Control"] = "no-store"
     return response

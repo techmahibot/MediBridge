@@ -57,7 +57,7 @@ function Auth({ refresh }: { refresh: () => Promise<void> }) {
           <span><Pill size={36} /></span><span><Apple size={36} /></span>
         </div>
       </div>
-      <small><ShieldCheck size={18}/> Local prototype · Use fictional details only</small>
+      <small><ShieldCheck size={18}/> Prototype · Use fictional details only</small>
     </aside>
     <div className="authBox">
       <form className="stack" onSubmit={submit}>
@@ -179,7 +179,7 @@ export default function Home() {
           {screen === "Food assistant" && <Food />}
           {screen === "Profile" && <Profile user={user} save={save}/>}
         </fieldset>
-        <footer>Local demo · Use fictional information only. For education and tracking, not diagnosis or treatment.</footer>
+        <footer>Demo · Use fictional information only. For education and tracking, not diagnosis or treatment.</footer>
       </main>
     </div>
   </>;

@@ -96,7 +96,7 @@ export function Food() {
   }
   return <div className="stack left">
     <h1>Food assistant</h1>
-    <p>Explore general food swaps. Local AI matches questions to nutrition topics. It receives only your question. For individual lab results or dietary restrictions, ask your clinician.</p>
+    <p>Explore general food swaps. Suggestions use general nutrition guidance. For individual lab results or dietary restrictions, ask your clinician.</p>
     <div className="prompts">{["What can I add for more fibre?","How can I reduce salt?","How can I reduce sugar?"].map(q=>
       <button key={q} disabled={busy} onClick={()=>ask(q)}>{q}</button>)}</div>
     <div aria-live="polite">

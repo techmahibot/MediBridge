@@ -25,6 +25,6 @@ export async function request<T>(path: string, data?: object, method = data ? "P
   const result = await response.json().catch(() => ({}));
   if (response.status === 401 && accountId) window.dispatchEvent(new Event("signed-out"));
   if (!response.ok) throw new Error(typeof result.detail === "string" ? result.detail :
-    response.status === 422 ? "Check each field. Use plain numbers for measurements." : "Could not reach the local server.");
+    response.status === 422 ? "Check each field. Use plain numbers for measurements." : "Could not reach the server.");
   return result;
 }

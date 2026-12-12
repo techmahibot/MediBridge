@@ -1,4 +1,3 @@
-import sqlite3
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
@@ -12,7 +11,7 @@ from app.services.food import answer
 from app.services.history import Reading, comparison, streak
 from app.services.pdf_service import ReportPage
 from app.store import (add_record, current_user, database, decode, digest, encode,
-                       new_session, records)
+                       new_session, records, hosted)
 
 router = APIRouter(prefix="/api/v1")
 hasher = PasswordHasher()
@@ -43,11 +42,12 @@ def signup(data: Registration, request: Request, response: Response):
     profile = encode(dict(email=email, name=data.name.strip(), birthday=None))
     password = hasher.hash(data.password)
     with database() as db:
-        try:
-            owner = db.execute("INSERT INTO users(email,password,profile) VALUES(?,?,?)",
-                               (digest(email), password, profile)).lastrowid
-        except sqlite3.IntegrityError:
+        row = db.execute("INSERT INTO users(email,password,profile) VALUES(?,?,?) "
+                         "ON CONFLICT(email) DO NOTHING RETURNING id",
+                         (digest(email), password, profile)).fetchone()
+        if not row:
             raise HTTPException(409, "Email already registered. Try signing in.")
+        owner = row["id"]
         new_session(db, response, owner, request.cookies.get("mb_session", ""))
     return {"id": owner}
 
@@ -78,7 +78,7 @@ def edit_profile(data: Profile, owner: int = Depends(current_user)):
     if data.birthday and data.birthday > today():
         raise HTTPException(422, "Choose a birth date in the past.")
     with database() as db:
-        profile = decode(db.execute("SELECT profile FROM users WHERE id=?", (owner,)).fetchone()[0])
+        profile = decode(db.execute("SELECT profile FROM users WHERE id=?", (owner,)).fetchone()["profile"])
         profile.update(data.model_dump(mode="json"))
         db.execute("UPDATE users SET profile=? WHERE id=?", (encode(profile), owner))
     return {"ok": True}
@@ -89,14 +89,14 @@ def home(owner: int = Depends(current_user)):
     day = today()
     with database() as db:
         db.execute("BEGIN")
-        profile = decode(db.execute("SELECT profile FROM users WHERE id=?", (owner,)).fetchone()[0])
+        profile = decode(db.execute("SELECT profile FROM users WHERE id=?", (owner,)).fetchone()["profile"])
         reports = records(db, owner, "reports")
         for report in reports:
             for row in report["rows"]:
                 row["status"] = range_status(row["value"], row["unit"], row["reference"])
         medicines = records(db, owner, "medicines")
         for med in medicines:
-            days = {r[0] for r in db.execute("SELECT day FROM logs WHERE medicine=?", (med["id"],))}
+            days = {r["day"] for r in db.execute("SELECT day FROM logs WHERE medicine=?", (med["id"],))}
             med["streak"] = streak(days, day)
             med["days"] = sorted(days)[-7:]
     return dict(profile, id=owner, today=day, medicines=medicines,
@@ -154,7 +154,8 @@ class CheckIn(BaseModel):
 @router.put("/medicines/{record_id}")
 def log(record_id: int, data: CheckIn, owner: int = Depends(current_user)):
     with database() as db:
-        db.execute("BEGIN IMMEDIATE")
+        if not hosted:
+            db.execute("BEGIN IMMEDIATE")
         med = db.execute("SELECT payload FROM records WHERE owner=? AND kind='medicines' AND id=?",
                          (owner, record_id)).fetchone()
         if not med:
@@ -163,7 +164,7 @@ def log(record_id: int, data: CheckIn, owner: int = Depends(current_user)):
             raise HTTPException(409, "The date changed. Refresh to log today.")
         params = (record_id, data.day.isoformat())
         if data.taken:
-            db.execute("INSERT OR IGNORE INTO logs VALUES(?,?)", params)
+            db.execute("INSERT INTO logs VALUES(?,?) ON CONFLICT(medicine,day) DO NOTHING", params)
         else:
             db.execute("DELETE FROM logs WHERE medicine=? AND day=?", params)
     return {"ok": True}
