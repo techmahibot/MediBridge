@@ -1,4 +1,4 @@
-export type Page = { page: number; text: string };
+export type Page = { page: number; text: string; source?: "native" | "ocr" | "unreadable" };
 export type RangeStatus = "above" | "below" | "within" | "unknown";
 export type Row = { status?: RangeStatus; name: string; value: string; unit: string; reference: string; page: number };
 export type Report = { id: number; title: string; date: string; rows: Row[]; pages: Page[] };

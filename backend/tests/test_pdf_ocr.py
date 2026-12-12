@@ -1,0 +1,51 @@
+from pathlib import Path
+
+import pymupdf
+import pytest
+
+from app.services.history import extract_rows
+from app.services.pdf_service import extract_pages
+
+
+ROOT = Path(__file__).resolve().parents[2]
+SCAN = ROOT / "frontend/public/samples/04-scanned-cbc.pdf"
+NATIVE = ROOT / "samples/01-standard.pdf"
+
+
+def test_scanned_cbc_returns_reviewable_measurements():
+    with pymupdf.open(SCAN) as fixture:
+        assert not fixture[0].get_text().strip()
+
+    pages = extract_pages(SCAN.read_bytes())
+    assert [page.source for page in pages] == ["ocr"]
+    rows = extract_rows(pages)
+    assert [(row["name"].lower(), row["value"], row["page"]) for row in rows] == [
+        ("haemoglobin", "10.5", 1), ("wbc", "6500", 1), ("platelets", "420000", 1),
+    ]
+
+
+def test_mixed_document_retains_native_text_and_page_numbers():
+    with pymupdf.open() as mixed, pymupdf.open(NATIVE) as native, pymupdf.open(SCAN) as scan:
+        mixed.insert_pdf(native)
+        mixed.insert_pdf(scan)
+        mixed.new_page()
+        expected = native[0].get_text()
+        pages = extract_pages(mixed.tobytes())
+
+    assert [(p.page, p.source) for p in pages] == [(1, "native"), (2, "ocr"), (3, "unreadable")]
+    assert pages[0].text == expected
+
+
+def test_blank_pdf_has_actionable_error():
+    with pymupdf.open() as document:
+        document.new_page()
+        with pytest.raises(ValueError, match="No readable text found"):
+            extract_pages(document.tobytes())
+
+
+def test_scan_limit_has_actionable_error():
+    with pymupdf.open() as document:
+        for _ in range(6):
+            document.new_page()
+        with pytest.raises(ValueError, match="up to five scanned pages"):
+            extract_pages(document.tobytes())

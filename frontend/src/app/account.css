@@ -142,3 +142,5 @@ footer { margin-top: 42px; color: var(--muted); font-size: 13px; }
   .printReport li { break-inside: avoid; }
   .printReport .rangeLabel { color: black; background: transparent; padding: 0; }
 }
+.results > a { display: inline-block; margin: 12px 0; }
+.results > p { margin-bottom: 12px; }

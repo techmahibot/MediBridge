@@ -35,7 +35,9 @@ Visit http://127.0.0.1:3000 and select Sign up. The frontend proxies /api/v1 to 
 
 ![Medicine check-in and one-day streak on mobile](docs/screenshots/medicine-streak.png)
 
-Automatic row extraction expects four columns separated by vertical bars. You can enter other readings manually. Scanned PDFs require OCR.
+Automatic row extraction expects four columns separated by vertical bars. You can enter other readings manually. For an image-only PDF, the app runs English OCR on pages without selectable text, up to five per upload. Try **Scanned CBC** and use **Open original PDF** to verify dates, decimals, units and ranges. Other report layouts may still require manual entry.
+
+The bundled English OCR model is from [Tesseract tessdata_fast 4.1.0](https://github.com/tesseract-ocr/tessdata_fast/tree/4.1.0). Its license is in `backend/app/tessdata/LICENSE`. OCR runs in the MediBridge backend.
 
 ## Local storage
 

@@ -110,7 +110,7 @@ export function History({user, save, recent=false}:{user:Account;save:Save;recen
       <summary>{report.title} · {report.date}</summary>
       <button type="button" onClick={() => printSummary(report)}><Printer size={18} />Print summary</button>
       <ReportReadings rows={report.rows} />
-      {report.pages.map(p => <div key={p.page}><h3>Source · Page {p.page}</h3><pre>{p.text}</pre></div>)}
+      {report.pages.map(p => <div key={p.page}><h3>Source · Page {p.page}{p.source === "ocr" && " · OCR"}</h3><pre>{p.text || "No readable text on this page."}</pre></div>)}
       {!recent && <button onClick={() => {
         if (confirm("Delete this report and its measurements?")) save("records/"+report.id, {}, "DELETE");
       }}><Trash2 size={16}/>Delete report</button>}

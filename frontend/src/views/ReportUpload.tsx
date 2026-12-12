@@ -1,13 +1,14 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft, ArrowRight, Check, ChevronRight, ClipboardList, Copy, FileQuestion,
-  FileText, FolderOpen, HeartPulse, LoaderCircle, PencilLine, ShieldCheck, Upload, X,
+  FileText, FolderOpen, HeartPulse, ScanLine, LoaderCircle, PencilLine, ShieldCheck, Upload, X,
 } from "lucide-react";
 
 import { Review } from "./History";
 import { request, type Row, type Page as ReportPage, type Save } from "./client";
 
 const samples = [
+  { name: "04-scanned-cbc.pdf", title: "Scanned CBC", description: "Image-only PDF · OCR", icon: ScanLine },
   { name: "01-standard.pdf", title: "Standard CBC", description: "Complete blood count", icon: ClipboardList },
   { name: "02-missing-range.pdf", title: "Missing range", description: "Blank reference range", icon: FileQuestion },
   { name: "03-typo.pdf", title: "Value typo", description: "Incorrect decimal placement", icon: PencilLine },
@@ -30,9 +31,15 @@ export default function ReportUpload({today, save}: {today:string; save:Save}) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [original, setOriginal] = useState("");
   const [copyStatus, setCopyStatus] = useState("Copy text");
 
+  useEffect(() => {
+    if (original) return () => URL.revokeObjectURL(original);
+  }, [original]);
+
   function reset() {
+    setOriginal("");
     setFile(null);
     setPages([]);
     setError("");
@@ -66,6 +73,7 @@ export default function ReportUpload({today, save}: {today:string; save:Save}) {
       body.append("file", pdf);
       const result = await request<{pages:ReportPage[];rows:Row[]}>("reports/upload", body);
       setRows(result.rows);
+      setOriginal(URL.createObjectURL(pdf));
       setPages(result.pages);
       window.scrollTo(0, 0);
     } catch (cause) {
@@ -93,11 +101,18 @@ export default function ReportUpload({today, save}: {today:string; save:Save}) {
           <FileText /><span>{file?.name}</span>
           <button onClick={copyText}>{copyStatus === "Copied" ? <Check /> : <Copy />} {copyStatus}</button>
         </div>
+        {original && <a href={original} target="_blank" rel="noreferrer">Open original PDF</a>}
+        {pages.some(page => page.source === "ocr") && (
+          <p>Some text was read from a scan. Check values, decimal points, units and ranges against the original PDF before saving.</p>
+        )}
+        {pages.some(page => page.source === "unreadable") && (
+          <p>Some pages had no readable text. Open the original PDF to review them.</p>
+        )}
         <Review today={today} save={save} rows={rows} pages={pages} title={file?.name ?? "Report"} />
-        {pages.map(({ page, text }) => (
+        {pages.map(({ page, text, source }) => (
           <article key={page}>
-            <h2>Page {page}</h2>
-            <pre>{text.trim() ? text : "No selectable text on this page."}</pre>
+            <h2>Page {page}{source === "ocr" && " · OCR"}{source === "unreadable" && " · No readable text"}</h2>
+            <pre>{text.trim() ? text : "Check the original PDF for this page."}</pre>
           </article>
         ))}
       </section>
@@ -125,7 +140,7 @@ export default function ReportUpload({today, save}: {today:string; save:Save}) {
           <div className="uploadIcon"><Upload size={20} /></div>
         </div>
         <h2>{file ? file.name : "Drag and drop your PDF here"}</h2>
-        <p>{file ? Math.ceil(file.size / 1024) + " KB · PDF" : `Text-based PDF · Up to ${maxUploadMB} MB`}</p>
+        <p>{file ? Math.ceil(file.size / 1024) + " KB · PDF" : `PDF · Up to ${maxUploadMB} MB`}</p>
         <div className="actions">
           <button className="primary" disabled={busy}
             onClick={() => file ? extract(file) : picker.current?.click()}>
