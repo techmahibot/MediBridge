@@ -16,7 +16,7 @@ Use fictional details and the samples built into the app.
 2. **Compare two reports.** Save **Missing range** with a different date. Open it to see **Unable to assess** beside haemoglobin, then use **Compare** to see which measurements can be compared across both reports.
 3. **Share or track.** Select **Print summary** to save a PDF with source page numbers. In **Medicines**, add a fictional medicine and mark it as taken to see the daily streak. Use **Undo** to reverse the check-in.
 
-**Scanned PDF demo.** Run the repository locally and choose **Scanned CBC**. The app labels pages read by OCR and lets you open the original PDF beside the review workflow. OCR is available in the repository and awaits deployment to the live demo.
+**Scanned PDF demo.** In the live app, go to **Reports → Upload report → Scanned CBC**. Look for **Page 1 · OCR** and choose **Open original PDF** to check the extracted values before saving.
 
 ## Architecture
 
