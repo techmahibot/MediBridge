@@ -1,7 +1,7 @@
 from typing import Annotated
 
 from pydantic import BaseModel
-from fastapi import Body, APIRouter, Depends, HTTPException, Response, UploadFile
+from fastapi import Body, APIRouter, Depends, Form, HTTPException, Response, UploadFile
 
 from app.store import current_user
 from app.services.history import extract_rows
@@ -14,7 +14,9 @@ MAX_BYTES = 10 * 1024 * 1024
 
 
 @router.post("/upload")
-def upload_report(file: UploadFile, response: Response):
+def upload_report(file: UploadFile, response: Response, acknowledged: Annotated[bool, Form()] = False):
+    if not acknowledged:
+        raise HTTPException(400, "Confirm that MediBridge can process the PDF.")
     response.headers["Cache-Control"] = "no-store"
     if file.size is not None and file.size > MAX_BYTES:
         raise HTTPException(413, "Choose a PDF of 10 MB or less.")

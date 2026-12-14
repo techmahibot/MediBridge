@@ -147,3 +147,5 @@ footer { margin-top: 42px; color: var(--muted); font-size: 13px; }
 .authLinks { flex-wrap: wrap; column-gap: 24px; }
 .deleteAccount { margin-top: 12px; }
 .deleteButton { color: #9d2424; }
+.uploadConsent { justify-content: center; margin: 10px auto 20px; text-align: left; }
+.samples > p { margin-bottom: 12px; }

@@ -148,3 +148,15 @@ def test_export_and_delete_are_owner_scoped(accounts):
         assert db.execute("SELECT day FROM logs WHERE medicine=?", (medicine_id,)).fetchone() is None
         assert db.execute("SELECT digest FROM recovery_codes WHERE owner=?", (account["id"],)).fetchone() is None
         assert db.execute("SELECT token FROM sessions WHERE owner=?", (account["id"],)).fetchone() is None
+
+
+def test_uploaded_file_requires_processing_acknowledgement(accounts):
+    from pathlib import Path
+
+    owner, _ = accounts
+    sample = Path(__file__).resolve().parents[2] / "samples/01-standard.pdf"
+    files = {"file": ("sample.pdf", sample.read_bytes(), "application/pdf")}
+    assert owner.post("/api/v1/reports/upload", files=files).status_code == 400
+    response = owner.post("/api/v1/reports/upload", files=files, data={"acknowledged": "true"})
+    assert response.status_code == 200
+    assert response.json()["rows"][0]["value"] == "10.5"

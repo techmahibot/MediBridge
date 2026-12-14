@@ -27,6 +27,7 @@ function validateFile(file: File) {
 export default function ReportUpload({today, save}: {today:string; save:Save}) {
   const [rows,setRows] = useState<Row[]>([]);
   const picker = useRef<HTMLInputElement>(null);
+  const [acknowledged, setAcknowledged] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [pages, setPages] = useState<ReportPage[]>([]);
   const [error, setError] = useState("");
@@ -42,6 +43,7 @@ export default function ReportUpload({today, save}: {today:string; save:Save}) {
   function reset() {
     setOriginal("");
     setFile(null);
+    setAcknowledged(false);
     setPages([]);
     setError("");
     setCopyStatus("Copy text");
@@ -57,7 +59,7 @@ export default function ReportUpload({today, save}: {today:string; save:Save}) {
   }
 
   async function extract(source: File | string) {
-    if (busy) return;
+    if (busy || (typeof source !== "string" && !acknowledged)) return;
     setError("");
     setBusy(true);
     try {
@@ -72,6 +74,7 @@ export default function ReportUpload({today, save}: {today:string; save:Save}) {
       }
       const body = new FormData();
       body.append("file", pdf);
+      body.append("acknowledged", "true");
       const result = await request<{pages:ReportPage[];rows:Row[]}>("reports/upload", body);
       setRows(result.rows);
       setOriginal(URL.createObjectURL(pdf));
@@ -142,8 +145,12 @@ export default function ReportUpload({today, save}: {today:string; save:Save}) {
         </div>
         <h2>{file ? file.name : "Drag and drop your PDF here"}</h2>
         <p>{file ? Math.ceil(file.size / 1024) + " KB · PDF" : `PDF · Up to ${maxUploadMB} MB`}</p>
+        {file && <label className="check uploadConsent">
+          <input type="checkbox" checked={acknowledged} disabled={busy} onChange={event => setAcknowledged(event.target.checked)} />
+          I agree to send this PDF to MediBridge to extract its text.
+        </label>}
         <div className="actions">
-          <button className="primary" disabled={busy}
+          <button className="primary" disabled={busy || Boolean(file && !acknowledged)}
             onClick={() => file ? extract(file) : picker.current?.click()}>
             {busy ? <><LoaderCircle className="spin" /> Reading PDF…</> :
               file ? <>Upload and extract <ArrowRight /></> : <><FolderOpen /> Browse files</>}
@@ -155,6 +162,7 @@ export default function ReportUpload({today, save}: {today:string; save:Save}) {
       <p className="privacy"><ShieldCheck size={17} /> Use fictional reports only.</p>
       <section className="samples">
         <h2>Try a sample report</h2>
+        <p>Opening a sample sends its fictional PDF for text extraction.</p>
         <div className="cards">
           {samples.map(({ name, title, description, icon: Icon }) => (
             <button key={name} disabled={busy} onClick={() => extract(name)}>
