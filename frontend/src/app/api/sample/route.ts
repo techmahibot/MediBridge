@@ -1,5 +1,5 @@
 
-const samples = ["01-standard.pdf", "02-missing-range.pdf", "03-typo.pdf", "04-scanned-cbc.pdf"];
+const samples = ["01-standard.pdf", "02-missing-range.pdf", "03-typo.pdf", "04-scanned-cbc.pdf", "05-lipid-table.pdf"];
 
 export async function GET(request: Request) {
   const name = new URL(request.url).searchParams.get("name");

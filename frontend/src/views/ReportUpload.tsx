@@ -8,6 +8,7 @@ import { Review } from "./History";
 import { request, type Row, type Page as ReportPage, type Save } from "./client";
 
 const samples = [
+  { name: "05-lipid-table.pdf", title: "Lipid panel table", description: "Labelled PDF columns", icon: ClipboardList },
   { name: "04-scanned-cbc.pdf", title: "Scanned CBC", description: "Image-only PDF · OCR", icon: ScanLine },
   { name: "01-standard.pdf", title: "Standard CBC", description: "Complete blood count", icon: ClipboardList },
   { name: "02-missing-range.pdf", title: "Missing range", description: "Blank reference range", icon: FileQuestion },
