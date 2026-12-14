@@ -105,3 +105,46 @@ def test_recovery_code_is_single_use_and_revokes_existing_sessions(accounts):
         assert signed_out.post("/api/v1/login", json=credentials).status_code == 401
         assert signed_out.post("/api/v1/login", json=payload).status_code == 200
         assert signed_out.get("/api/v1/home").json()["email"] == email
+
+
+def test_export_and_delete_are_owner_scoped(accounts):
+    from app.store import database, digest
+
+    owner, other = accounts
+    for client in (owner, other):
+        assert client.post("/api/v1/medicines", json={
+            "name": "Fictional medicine", "time": "08:00", "note": "",
+        }).status_code == 200
+    account = owner.get("/api/v1/home").json()
+    medicine_id = account["medicines"][0]["id"]
+    codes = owner.post("/api/v1/recovery/code", json={"password": "test-password"})
+    assert codes.status_code == 200
+    check_in = {"day": account["today"], "taken": True}
+    assert owner.put(f"/api/v1/medicines/{medicine_id}", json=check_in).status_code == 200
+
+    history = [(date.fromisoformat(check_in["day"]) - timedelta(days=offset)).isoformat()
+               for offset in range(1, 10)]
+    with database() as db:
+        for day in history:
+            db.execute("INSERT INTO logs VALUES(?,?)", (medicine_id, day))
+
+    exported = owner.get("/api/v1/account/export")
+    assert exported.status_code == 200
+    assert "attachment;" in exported.headers["content-disposition"]
+    assert exported.json()["email"] == "owner@example.invalid"
+    assert len(account["medicines"]) == len(exported.json()["medicines"]) == 1
+    assert len(exported.json()["medicines"][0]["days"]) == 10
+    assert len(owner.get("/api/v1/home").json()["medicines"][0]["days"]) == 7
+    assert "password" not in exported.json()
+
+    assert owner.request("DELETE", "/api/v1/account", json={"password": "wrong-password"}).status_code == 400
+    assert owner.request("DELETE", "/api/v1/account", json={"password": "test-password"}).status_code == 200
+    assert owner.get("/api/v1/account/export").status_code == 401
+    assert len(other.get("/api/v1/home").json()["medicines"]) == 1
+
+    with database() as db:
+        assert db.execute("SELECT id FROM users WHERE email=?", (digest(account["email"]),)).fetchone() is None
+        assert db.execute("SELECT id FROM records WHERE owner=?", (account["id"],)).fetchone() is None
+        assert db.execute("SELECT day FROM logs WHERE medicine=?", (medicine_id,)).fetchone() is None
+        assert db.execute("SELECT digest FROM recovery_codes WHERE owner=?", (account["id"],)).fetchone() is None
+        assert db.execute("SELECT token FROM sessions WHERE owner=?", (account["id"],)).fetchone() is None

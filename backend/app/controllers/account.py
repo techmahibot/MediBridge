@@ -146,12 +146,18 @@ def edit_profile(data: Profile, owner: int = Depends(current_user)):
     return {"ok": True}
 
 
-@router.get("/home")
-def home(owner: int = Depends(current_user)):
+def account_snapshot(owner: int, *, include_all_logs: bool = False):
     day = today()
     with database() as db:
-        db.execute("BEGIN")
-        profile = decode(db.execute("SELECT profile FROM users WHERE id=?", (owner,)).fetchone()["profile"])
+        # The hosted connection starts its transaction on the first query.
+        if hosted:
+            db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+        else:
+            db.execute("BEGIN")
+        user = db.execute("SELECT profile FROM users WHERE id=?", (owner,)).fetchone()
+        if not user:
+            raise HTTPException(401, "Sign in to continue.")
+        profile = decode(user["profile"])
         reports = records(db, owner, "reports")
         for report in reports:
             for row in report["rows"]:
@@ -160,9 +166,32 @@ def home(owner: int = Depends(current_user)):
         for med in medicines:
             days = {r["day"] for r in db.execute("SELECT day FROM logs WHERE medicine=?", (med["id"],))}
             med["streak"] = streak(days, day)
-            med["days"] = sorted(days)[-7:]
+            med["days"] = sorted(days) if include_all_logs else sorted(days)[-7:]
     return dict(profile, id=owner, today=day, medicines=medicines,
                 reports=sorted(reports, key=lambda report: report["date"], reverse=True))
+
+
+@router.get("/home")
+def home(owner: int = Depends(current_user)):
+    return account_snapshot(owner)
+
+
+@router.get("/account/export")
+def export_account(response: Response, owner: int = Depends(current_user)):
+    response.headers["Content-Disposition"] = 'attachment; filename="medibridge-export.json"'
+    return account_snapshot(owner, include_all_logs=True)
+
+
+@router.delete("/account")
+def delete_account(data: RecoverySetup, response: Response, owner: int = Depends(current_user)):
+    with database() as db:
+        user = lock_account(db, "id", owner)
+        if not password_matches(user, data.password):
+            raise HTTPException(400, "Current password is incorrect.")
+        # Foreign-key cascades remove sessions, codes, saved records and medicine logs.
+        db.execute("DELETE FROM users WHERE id=?", (owner,))
+    response.delete_cookie("mb_session")
+    return {"ok": True}
 
 
 class Report(BaseModel):
