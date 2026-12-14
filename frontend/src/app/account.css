@@ -144,3 +144,4 @@ footer { margin-top: 42px; color: var(--muted); font-size: 13px; }
 }
 .results > a { display: inline-block; margin: 12px 0; }
 .results > p { margin-bottom: 12px; }
+.authLinks { flex-wrap: wrap; column-gap: 24px; }

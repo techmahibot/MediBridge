@@ -24,7 +24,15 @@ function Brand() {
 }
 
 function Auth({ refresh }: { refresh: () => Promise<void> }) {
-  const [signup, setSignup] = useState(false);
+  const [mode, setMode] = useState<"login" | "signup" | "reset">("login");
+  const [notice, setNotice] = useState("");
+  const signup = mode === "signup";
+  const reset = mode === "reset";
+  function changeMode(next: typeof mode) {
+    setError("");
+    setNotice("");
+    setMode(next);
+  }
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -33,7 +41,13 @@ function Auth({ refresh }: { refresh: () => Promise<void> }) {
     setError("");
     try {
       const fields = Object.fromEntries(new FormData(event.currentTarget));
-      await request(signup ? "signup" : "login", fields);
+      if (reset) {
+        await request("recovery/reset", { ...fields, code: String(fields.code).trim() });
+        changeMode("login");
+        setNotice("Password updated. Sign in with your new password.");
+        return;
+      }
+      await request(mode, fields);
       syncTabs();
       await refresh();
     } catch (cause) {
@@ -60,16 +74,21 @@ function Auth({ refresh }: { refresh: () => Promise<void> }) {
       <small><ShieldCheck size={18}/> Prototype · Use fictional details only</small>
     </aside>
     <div className="authBox">
-      <form className="stack" onSubmit={submit}>
-        <h2>{signup ? "Create your account" : "Welcome back"}</h2>
-        <p>{signup ? "Set up your personal health dashboard." : "Sign in to your MediBridge account."}</p>
+      <form key={mode} className="stack" onSubmit={submit}>
+        <h2>{reset ? "Reset your password" : signup ? "Create your account" : "Welcome back"}</h2>
+        <p>{reset ? "Use the recovery code you saved from your profile." : signup ? "Set up your personal health dashboard." : "Sign in to your MediBridge account."}</p>
         {signup && <label>Full name<input name="name" required maxLength={80} autoComplete="name" placeholder="Your name" /></label>}
         <label>Email address<input name="email" required type="email" autoComplete="email" placeholder="you@example.com" /></label>
-        <label>Password<input name="password" type="password" minLength={8} maxLength={128} required autoComplete={signup ? "new-password" : "current-password"} placeholder="At least 8 characters" /></label>
+        {reset && <label>Recovery code<input name="code" required maxLength={80} autoComplete="off" spellCheck={false} /></label>}
+        <label>{reset ? "New password" : "Password"}<input name="password" type="password" minLength={8} maxLength={128} required autoComplete={signup || reset ? "new-password" : "current-password"} placeholder="At least 8 characters" /></label>
         {error && <p role="alert">{error}</p>}
-        <button className="primary" disabled={busy}>{busy ? "Please wait…" : signup ? "Create account" : "Sign in"}<ChevronRight /></button>
-        <div className="switch">{signup ? "Already registered?" : "New to MediBridge?"}
-          <button disabled={busy} type="button" onClick={() => { setSignup(!signup); setError(""); }}>{signup ? "Sign in" : "Sign up"}</button>
+        {notice && <p role="status">{notice}</p>}
+        <button className="primary" disabled={busy}>{busy ? "Please wait…" : reset ? "Reset password" : signup ? "Create account" : "Sign in"}<ChevronRight /></button>
+        <div className="switch authLinks">
+          <button disabled={busy} type="button" onClick={() => changeMode(mode === "login" ? "signup" : "login")}>
+            {mode === "login" ? "Sign up" : "Back to sign in"}
+          </button>
+          {mode === "login" && <button disabled={busy} type="button" onClick={() => changeMode("reset")}>Forgot password?</button>}
         </div>
       </form>
     </div>

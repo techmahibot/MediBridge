@@ -4,6 +4,39 @@ import { request, type Account, type Save } from "./client";
 
 type Props = {user:Account;save:Save};
 
+function RecoveryCode() {
+  const [code, setCode] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  return <form className="stack panel" onSubmit={async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    setBusy(true);
+    setError("");
+    try {
+      const response = await request<{ code: string }>("recovery/code", { password: data.get("password") });
+      setCode(response.code);
+      form.reset();
+    } catch (cause) {
+      setError((cause as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }}>
+    <h2>Account recovery</h2>
+    <p>Generate a one-time code in case you forget your password. A new code replaces the previous one. Save it somewhere only you can access.</p>
+    <label>Current password<input name="password" type="password" required minLength={8} maxLength={128} autoComplete="current-password" /></label>
+    {error && <p role="alert">{error}</p>}
+    <button className="primary" disabled={busy}>{busy ? "Generating…" : "Generate recovery code"}</button>
+    {code && <div className="stack" role="status">
+      <label>Your recovery code<input readOnly value={code} onFocus={event => event.target.select()} spellCheck={false} /></label>
+      <p>Copy this code before leaving the page. It’s shown here once.</p>
+    </div>}
+  </form>;
+}
+
 export function Profile({user,save}:Props) {
   const [editing,setEditing] = useState(false);
   return <div className="stack left">
@@ -20,6 +53,7 @@ export function Profile({user,save}:Props) {
       <button className="primary" disabled={!editing}>Save details</button>
       <p>Saved profile · {user.name} · {user.birthday || "Birth date unset"}</p>
     </form>
+    <RecoveryCode />
   </div>;
 }
 
