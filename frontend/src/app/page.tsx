@@ -1,15 +1,16 @@
 "use client";
 
-import { Activity, Apple, ChartNoAxesCombined, ChevronRight, FileText, House, LogOut, Pill, UserRound, Upload, HeartPulse, ShieldCheck } from "lucide-react";
+import { Activity, Apple, ChartNoAxesCombined, ChartLine, ChevronRight, FileText, House, LogOut, Pill, UserRound, Upload, HeartPulse, ShieldCheck } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { identify, request, type Account, type Save } from "../views/client";
 import ReportUpload from "../views/ReportUpload";
+import { Trends } from "../views/Trends";
 import { History, Compare } from "../views/History";
 import { Medicines, Food, Profile } from "../views/Wellness";
 
 const sections = [
   { name: "Overview", icon: House }, { name: "Reports", icon: FileText },
-  { name: "Compare", icon: ChartNoAxesCombined }, { name: "Medicines", icon: Pill },
+  { name: "Compare", icon: ChartNoAxesCombined }, { name: "Trends", icon: ChartLine }, { name: "Medicines", icon: Pill },
   { name: "Food assistant", icon: Apple }, { name: "Profile", icon: UserRound },
 ];
 
@@ -194,6 +195,7 @@ export default function Home() {
           {screen === "Upload" && <ReportUpload today={user.today} save={save} />}
           {screen === "Reports" && <div className="left"><div className="row"><h1>Reports</h1><button className="primary" onClick={() => navigate("Upload")}><Upload />Upload report</button></div><History user={user} save={save}/></div>}
           {screen === "Compare" && <Compare reports={user.reports} />}
+          {screen === "Trends" && <Trends reports={user.reports} />}
           {screen === "Medicines" && <Medicines user={user} save={save}/>}
           {screen === "Food assistant" && <Food />}
           {screen === "Profile" && <Profile user={user} save={save}/>}
