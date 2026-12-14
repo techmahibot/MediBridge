@@ -194,3 +194,58 @@ def test_validation_errors_do_not_echo_submitted_credentials(accounts):
     assert "secret" not in response.text
     assert "private-example@example.invalid" not in response.text
     assert all(set(error) == {"loc", "msg", "type"} for error in response.json()["detail"])
+
+
+def test_email_links_verify_and_reset_without_exposing_account_existence(accounts, monkeypatch):
+    from app.services import account_email
+    from app.store import database
+
+    owner, other = accounts
+    sent = []
+    monkeypatch.setattr(account_email, "mail_settings", lambda: ("https://demo.example.invalid", "fake-key", "tests@example.invalid"))
+    monkeypatch.setattr(account_email, "send_link", lambda _, address, purpose, token: sent.append((address, purpose, token)))
+
+    recovery = "/api/v1/email/recovery/"
+    verification = "/api/v1/email/verification/"
+    assert not owner.get("/api/v1/home").json()["email_verified"]
+    assert owner.post(verification + "request").status_code == 202
+    assert owner.post(verification + "request").status_code == 202
+    assert len(sent) == 1
+    address, purpose, link = sent[-1]
+    assert (address, purpose) == ("owner@example.invalid", "verify-email")
+
+    assert other.post(recovery + "confirm", json={"token": link, "password": "new-test-password"}).status_code == 400
+    assert other.post(verification + "confirm", json={"token": link}).status_code == 200
+    assert owner.get("/api/v1/home").json()["email_verified"] is True
+    assert other.get("/api/v1/home").json()["email_verified"] is False
+    assert other.post(verification + "confirm", json={"token": link}).status_code == 400
+
+    known = other.post(recovery + "request", json={"email": address})
+    unknown = other.post(recovery + "request", json={"email": "missing@example.invalid"})
+    unverified = other.post(recovery + "request", json={"email": "other@example.invalid"})
+    assert all(r.status_code == 202 and r.json() == known.json() for r in (known, unknown, unverified))
+    assert len(sent) == 2
+    reset = {"token": sent[-1][2], "password": "new-test-password"}
+    with database() as db:
+        row = db.execute("SELECT digest FROM email_links WHERE purpose='reset-email'").fetchone()
+        assert row["digest"] != reset["token"]
+    with TestClient(owner.app) as signed_out:
+        assert signed_out.post(recovery + "confirm", json=reset).status_code == 200
+        assert signed_out.post(recovery + "confirm", json=reset).status_code == 400
+        assert owner.get("/api/v1/home").status_code == 401
+        assert signed_out.post("/api/v1/login", json={"email": address, "password": reset["password"]}).status_code == 200
+
+
+def test_expired_email_links_cannot_verify(accounts, monkeypatch):
+    from app.services import account_email
+    from app.store import database
+
+    owner, _ = accounts
+    sent = []
+    monkeypatch.setattr(account_email, "mail_settings", lambda: ("https://demo.example.invalid", "fake-key", "tests@example.invalid"))
+    monkeypatch.setattr(account_email, "send_link", lambda *_args: sent.append(_args[-1]))
+    assert owner.post("/api/v1/email/verification/request").status_code == 202
+    with database() as db:
+        db.execute("UPDATE email_links SET expires=0")
+    assert owner.post("/api/v1/email/verification/confirm", json={"token": sent[0]}).status_code == 400
+    assert owner.get("/api/v1/home").json()["email_verified"] is False

@@ -5,10 +5,12 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.controllers.account import router as account_router
+from app.controllers.email_auth import router as email_router
 from app.controllers.reports import router as reports_router
 
 app = FastAPI(title="MediBridge")
 app.include_router(account_router)
+app.include_router(email_router)
 app.include_router(reports_router)
 
 

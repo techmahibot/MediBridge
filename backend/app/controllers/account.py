@@ -123,6 +123,7 @@ def reset_password(data: ResetPassword, response: Response):
             raise HTTPException(400, "Email or recovery code is incorrect.")
         db.execute("UPDATE users SET password=? WHERE id=?", (password, owner))
         db.execute("DELETE FROM sessions WHERE owner=?", (owner,))
+        db.execute("DELETE FROM email_links WHERE owner=? AND purpose='reset-email'", (owner,))
     response.delete_cookie("mb_session")
     return {"ok": True}
 
@@ -158,6 +159,7 @@ def account_snapshot(owner: int, *, include_all_logs: bool = False):
         if not user:
             raise HTTPException(401, "Sign in to continue.")
         profile = decode(user["profile"])
+        verified = db.execute("SELECT owner FROM verified_emails WHERE owner=?", (owner,)).fetchone() is not None
         reports = records(db, owner, "reports")
         for report in reports:
             for row in report["rows"]:
@@ -168,7 +170,7 @@ def account_snapshot(owner: int, *, include_all_logs: bool = False):
             days = {r["day"] for r in db.execute("SELECT day FROM logs WHERE medicine=?", (med["id"],))}
             med["streak"] = streak(days, day)
             med["days"] = sorted(days) if include_all_logs else sorted(days)[-7:]
-    return dict(profile, id=owner, today=day, medicines=medicines, family=family,
+    return dict(profile, email_verified=verified, id=owner, today=day, medicines=medicines, family=family,
                 reports=sorted(reports, key=lambda report: report["date"], reverse=True))
 
 
