@@ -160,3 +160,26 @@ def test_uploaded_file_requires_processing_acknowledgement(accounts):
     response = owner.post("/api/v1/reports/upload", files=files, data={"acknowledged": "true"})
     assert response.status_code == 200
     assert response.json()["rows"][0]["value"] == "10.5"
+
+
+def test_family_reports_are_owner_scoped_and_compare_within_one_profile(accounts):
+    owner, other = accounts
+    profile = owner.post("/api/v1/family", json={"name": "Fictional Relative"})
+    assert profile.status_code == 200
+    member = profile.json()["id"]
+    assert other.get("/api/v1/home").json()["family"] == []
+    payload = {
+        "title": "Demo family report", "collected": owner.get("/api/v1/home").json()["today"],
+        "pages": [{"page": 1, "text": "Fictional test"}], "rows": [], "confirmed": True,
+    }
+    assert other.post("/api/v1/reports", json={**payload, "family_id": member}).status_code == 404
+    own = owner.post("/api/v1/reports", json=payload).json()["id"]
+    relative = owner.post("/api/v1/reports", json={**payload, "family_id": member}).json()["id"]
+    assert owner.get("/api/v1/compare", params={"first": own, "second": relative}).status_code == 400
+    assert owner.delete(f"/api/v1/family/{member}").status_code == 409
+    assert owner.delete(f"/api/v1/records/{member}").status_code == 200
+    assert owner.get("/api/v1/home").json()["family"][0]["id"] == member
+    assert owner.get("/api/v1/account/export").json()["reports"][0]["family_id"] == member
+    assert owner.delete(f"/api/v1/records/{relative}").status_code == 200
+    assert owner.delete(f"/api/v1/family/{member}").status_code == 200
+    assert owner.get("/api/v1/home").json()["family"] == []

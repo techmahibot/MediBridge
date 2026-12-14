@@ -162,12 +162,13 @@ def account_snapshot(owner: int, *, include_all_logs: bool = False):
         for report in reports:
             for row in report["rows"]:
                 row["status"] = range_status(row["value"], row["unit"], row["reference"])
+        family = records(db, owner, "family")
         medicines = records(db, owner, "medicines")
         for med in medicines:
             days = {r["day"] for r in db.execute("SELECT day FROM logs WHERE medicine=?", (med["id"],))}
             med["streak"] = streak(days, day)
             med["days"] = sorted(days) if include_all_logs else sorted(days)[-7:]
-    return dict(profile, id=owner, today=day, medicines=medicines,
+    return dict(profile, id=owner, today=day, medicines=medicines, family=family,
                 reports=sorted(reports, key=lambda report: report["date"], reverse=True))
 
 
@@ -194,12 +195,33 @@ def delete_account(data: RecoverySetup, response: Response, owner: int = Depends
     return {"ok": True}
 
 
+class FamilyMember(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    name: str = Field(min_length=1, max_length=80)
+
+
+@router.post("/family")
+def create_family_member(data: FamilyMember, owner: int = Depends(current_user)):
+    return {"id": add_record(owner, "family", data.model_dump())}
+
+
+@router.delete("/family/{member_id}")
+def delete_family_member(member_id: int, owner: int = Depends(current_user)):
+    with database() as db:
+        lock_account(db, "id", owner)
+        if any(report.get("family_id") == member_id for report in records(db, owner, "reports")):
+            raise HTTPException(409, "Delete this profile’s saved reports before removing it.")
+        db.execute("DELETE FROM records WHERE id=? AND owner=? AND kind='family'", (member_id, owner))
+    return {"ok": True}
+
+
 class Report(BaseModel):
     title: str = Field(min_length=1, max_length=150, pattern=r"\S")
     collected: date
     pages: list[ReportPage] = Field(min_length=1)
     rows: list[Reading] = Field(max_length=500)
     confirmed: bool
+    family_id: int | None = Field(default=None, gt=0)
 
 
 @router.post("/reports")
@@ -212,7 +234,17 @@ def save_report(data: Report, owner: int = Depends(current_user)):
         raise HTTPException(422, "Check the source page.")
     payload = data.model_dump(exclude={"collected", "confirmed"})
     payload["date"] = data.collected.isoformat()
-    return {"id": add_record(owner, "reports", payload)}
+    if data.family_id is None:
+        return {"id": add_record(owner, "reports", payload)}
+    with database() as db:
+        lock_account(db, "id", owner)
+        member = db.execute("SELECT id FROM records WHERE id=? AND owner=? AND kind='family'",
+                            (data.family_id, owner)).fetchone()
+        if member is None:
+            raise HTTPException(404, "Family profile unavailable.")
+        row = db.execute("INSERT INTO records(owner,kind,payload) VALUES(?,?,?) RETURNING id",
+                         (owner, "reports", encode(payload))).fetchone()
+    return {"id": row["id"]}
 
 
 @router.get("/compare")
@@ -221,6 +253,8 @@ def compare(first: int, second: int, owner: int = Depends(current_user)):
         reports = {r["id"]: r for r in records(db, owner, "reports")}
     if first not in reports or second not in reports or first == second:
         raise HTTPException(400, "Select two different reports.")
+    if reports[first].get("family_id") != reports[second].get("family_id"):
+        raise HTTPException(400, "Choose two reports for the same person.")
     older, newer = sorted([reports[first], reports[second]], key=lambda r: (r["date"], r["id"]))
     return dict(older=older["id"], newer=newer["id"], changes=comparison(older, newer))
 
@@ -264,7 +298,7 @@ def log(record_id: int, data: CheckIn, owner: int = Depends(current_user)):
 @router.delete("/records/{record_id}")
 def remove(record_id: int, owner: int = Depends(current_user)):
     with database() as db:
-        db.execute("DELETE FROM records WHERE id=? AND owner=?", (record_id, owner))
+        db.execute("DELETE FROM records WHERE id=? AND owner=? AND kind IN ('reports', 'medicines')", (record_id, owner))
     return {"ok": True}
 
 
