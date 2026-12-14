@@ -89,8 +89,10 @@ function ReportReadings({ rows }: { rows: Row[] }) {
   </div>;
 }
 
+type VisitNotes = { questions: string; concerns: string };
+
 export function History({user, save, recent=false}:{user:Account;save:Save;recent?:boolean}) {
-  const [printReport, setPrintReport] = useState<Report | null>(null);
+  const [printReport, setPrintReport] = useState<{ report: Report; visit?: VisitNotes } | null>(null);
 
   useEffect(() => {
     const clearSummary = () => setPrintReport(null);
@@ -98,8 +100,8 @@ export function History({user, save, recent=false}:{user:Account;save:Save;recen
     return () => window.removeEventListener("afterprint", clearSummary);
   }, []);
 
-  function printSummary(report: Report) {
-    flushSync(() => setPrintReport(report));
+  function printSummary(report: Report, visit?: VisitNotes) {
+    flushSync(() => setPrintReport({ report, visit }));
     window.print();
   }
 
@@ -109,6 +111,22 @@ export function History({user, save, recent=false}:{user:Account;save:Save;recen
     <details key={report.id} className="panel">
       <summary>{report.title} · {report.date}</summary>
       <button type="button" onClick={() => printSummary(report)}><Printer size={18} />Print summary</button>
+      <details className="visitNotes">
+        <summary>Prepare for a doctor visit</summary>
+        <form className="stack" onSubmit={event => {
+          event.preventDefault();
+          const fields = new FormData(event.currentTarget);
+          printSummary(report, {
+            concerns: String(fields.get("concerns") ?? "").trim(),
+            questions: String(fields.get("questions") ?? "").trim(),
+          });
+        }}>
+          <p>Include questions and concerns for this visit. These notes stay on this screen until you leave the report view.</p>
+          <label>Concerns<textarea name="concerns" rows={3} maxLength={1500} /></label>
+          <label>Questions for your doctor<textarea name="questions" rows={3} maxLength={1500} /></label>
+          <button className="primary"><Printer size={18} />Print visit summary</button>
+        </form>
+      </details>
       <ReportReadings rows={report.rows} />
       {report.pages.map(p => <div key={p.page}><h3>Source · Page {p.page}{p.source === "ocr" && " · OCR"}</h3><pre>{p.text || "No readable text on this page."}</pre></div>)}
       {!recent && <button onClick={() => {
@@ -117,10 +135,12 @@ export function History({user, save, recent=false}:{user:Account;save:Save;recen
     </details>)}
     {printReport && createPortal(
       <section className="printReport">
-        <p>MediBridge · Report summary</p>
-        <h1>{printReport.title}</h1>
-        <p>Report date {printReport.date}</p>
-        <ReportReadings rows={printReport.rows} />
+        <p>MediBridge · {printReport.visit ? "Doctor visit summary" : "Report summary"}</p>
+        <h1>{printReport.report.title}</h1>
+        <p>Report date {printReport.report.date}</p>
+        <ReportReadings rows={printReport.report.rows} />
+        {printReport.visit?.concerns && <><h2>Concerns</h2><p className="printedNote">{printReport.visit.concerns}</p></>}
+        {printReport.visit?.questions && <><h2>Questions for your doctor</h2><p className="printedNote">{printReport.visit.questions}</p></>}
         <p>Page numbers refer to the original report. Bring the original when discussing these results with your clinician.</p>
       </section>,
       document.body,
