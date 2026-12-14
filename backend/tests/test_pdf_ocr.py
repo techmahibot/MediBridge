@@ -49,3 +49,20 @@ def test_scan_limit_has_actionable_error():
             document.new_page()
         with pytest.raises(ValueError, match="up to five scanned pages"):
             extract_pages(document.tobytes())
+
+
+@pytest.mark.parametrize("dpi,quality", [(110, 45), (150, 65)])
+def test_grayscale_compressed_scans_keep_numeric_values(dpi, quality):
+    with pymupdf.open(NATIVE) as original, pymupdf.open() as rasterized:
+        source = original[0]
+        scan = source.get_pixmap(dpi=dpi, colorspace=pymupdf.csGRAY)
+        page = rasterized.new_page(width=source.rect.width, height=source.rect.height)
+        page.insert_image(page.rect, stream=scan.tobytes("jpeg", jpg_quality=quality))
+        pages = extract_pages(rasterized.tobytes())
+
+    assert pages[0].source == "ocr"
+    assert [(row["value"], row["unit"], row["reference"]) for row in extract_rows(pages)] == [
+        ("10.5", "g/dL", "12-15"),
+        ("6500", "cells/uL", "4000-11000"),
+        ("420000", "cells/uL", "150000-400000"),
+    ]
