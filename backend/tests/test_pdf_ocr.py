@@ -29,7 +29,7 @@ def test_mixed_document_retains_native_text_and_page_numbers():
         mixed.insert_pdf(native)
         mixed.insert_pdf(scan)
         mixed.new_page()
-        expected = native[0].get_text()
+        expected = native[0].get_text(sort=True)
         pages = extract_pages(mixed.tobytes())
 
     assert [(p.page, p.source) for p in pages] == [(1, "native"), (2, "ocr"), (3, "unreadable")]

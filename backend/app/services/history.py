@@ -14,13 +14,54 @@ class Reading(BaseModel):
     page: int = Field(ge=1)
 
 
+_COLUMN_LABELS = {
+    "test": "name",
+    "test name": "name",
+    "investigation": "name",
+    "parameter": "name",
+    "result": "value",
+    "value": "value",
+    "unit": "unit",
+    "units": "unit",
+    "reference range": "reference",
+    "reference interval": "reference",
+    "printed range": "reference",
+}
+_COLUMNS = ("name", "value", "unit", "reference")
+_NUMBER = re.compile(r"-?[0-9]{1,12}(?:\.[0-9]{1,8})?")
+
+
 def extract_rows(pages):
     rows = []
     for page in pages:
+        table_columns = None
         for line in page.text.splitlines():
-            parts = [part.strip() for part in line.split("|")]
-            if len(parts) == 4 and parts[0].lower() != "test name" and re.search(r"\d", parts[1]):
-                rows.append(dict(zip(("name", "value", "unit", "reference"), parts), page=page.page))
+            if not line.strip():
+                continue
+            if "|" in line:
+                parts = [part.strip() for part in line.split("|")]
+                if len(parts) == 4 and parts[0].lower() != "test name" and re.search(r"\d", parts[1]):
+                    rows.append(dict(zip(_COLUMNS, parts), page=page.page))
+                table_columns = None
+                continue
+
+            parts = re.split(r"[ \t]{2,}|\t", line.strip())
+            labels = [_COLUMN_LABELS.get(part.casefold()) for part in parts]
+            if len(labels) == 4 and set(labels) == set(_COLUMNS):
+                table_columns = labels
+                continue
+            if table_columns is None:
+                continue
+            if len(parts) == 3 and table_columns[-1] == "reference":
+                parts.append("")
+            if len(parts) != 4:
+                table_columns = None
+                continue
+            row = dict(zip(table_columns, parts))
+            if not re.search(r"[A-Za-z]", row["name"]) or not _NUMBER.fullmatch(row["value"]) or not row["unit"]:
+                table_columns = None
+                continue
+            rows.append(dict(row, page=page.page))
     return rows
 
 

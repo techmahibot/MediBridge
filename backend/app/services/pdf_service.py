@@ -37,7 +37,7 @@ def extract_pages(data: bytes) -> list[ReportPage]:
             if document.needs_pass:
                 raise ValueError("Choose a PDF without password protection.")
             pages = [
-                ReportPage(page=number, text=page.get_text("text"))
+                ReportPage(page=number, text=page.get_text("text", sort=True))
                 for number, page in enumerate(document, start=1)
             ]
             scanned = [page for page in pages if not page.text.strip()]
