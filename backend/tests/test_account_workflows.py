@@ -249,3 +249,50 @@ def test_expired_email_links_cannot_verify(accounts, monkeypatch):
         db.execute("UPDATE email_links SET expires=0")
     assert owner.post("/api/v1/email/verification/confirm", json={"token": sent[0]}).status_code == 400
     assert owner.get("/api/v1/home").json()["email_verified"] is False
+
+
+def test_family_sharing_is_verified_read_only_scoped_and_revocable(accounts):
+    from app.store import database
+
+    owner, viewer = accounts
+    owner_id = owner.get("/api/v1/home").json()["id"]
+    viewer_id = viewer.get("/api/v1/home").json()["id"]
+    member_id = owner.post("/api/v1/family", json={"name": "Fictional family member"}).json()["id"]
+    other_id = owner.post("/api/v1/family", json={"name": "Another private member"}).json()["id"]
+    report = {
+        "title": "Fictional report", "collected": owner.get("/api/v1/home").json()["today"],
+        "confirmed": True, "pages": [{"page": 1, "text": "Source text stays private"}],
+        "rows": [{"name": "Example", "value": "4", "unit": "mmol/L", "reference": "3-5", "page": 1}],
+    }
+    shared_id = owner.post("/api/v1/reports", json={**report, "family_id": member_id}).json()["id"]
+    owner.post("/api/v1/reports", json={**report, "family_id": other_id})
+    owner.post("/api/v1/reports", json=report)
+    invite = {"email": "OTHER@example.invalid", "consent": True}
+    share_url = f"/api/v1/family/{member_id}/shares"
+    reports_url = f"/api/v1/family/shared/{member_id}/reports"
+
+    assert owner.put(share_url, json=invite).status_code == 403
+    with database() as db:
+        db.execute("INSERT INTO verified_emails VALUES(?,?)", (owner_id, 1))
+    assert owner.put(share_url, json=invite).status_code == 404
+    with database() as db:
+        db.execute("INSERT INTO verified_emails VALUES(?,?)", (viewer_id, 1))
+    assert owner.put(share_url, json={**invite, "consent": False}).status_code == 400
+    assert viewer.put(share_url, json={"email": "owner@example.invalid", "consent": True}).status_code == 404
+    assert owner.put(share_url, json=invite).status_code == 200
+    assert owner.put(share_url, json=invite).status_code == 200
+    assert len(owner.get("/api/v1/family/sharing").json()["outgoing"]) == 1
+    assert viewer.get("/api/v1/family/sharing").json()["incoming"][0]["id"] == member_id
+    saved = viewer.get(reports_url).json()
+    assert [row["id"] for row in saved] == [shared_id]
+    assert "pages" not in saved[0]
+    assert saved[0]["rows"][0]["status"] == "within"
+    assert viewer.get(f"/api/v1/family/shared/{other_id}/reports").status_code == 404
+    assert viewer.get("/api/v1/account/export").json()["reports"] == []
+    assert viewer.delete(f"/api/v1/records/{shared_id}").status_code == 200
+    assert len(viewer.get(reports_url).json()) == 1
+    assert owner.delete(f"{share_url}/{viewer_id}").status_code == 200
+    assert viewer.get(reports_url).status_code == 404
+    assert owner.put(share_url, json=invite).status_code == 200
+    assert viewer.delete(f"/api/v1/family/shared/{member_id}").status_code == 200
+    assert viewer.get(reports_url).status_code == 404

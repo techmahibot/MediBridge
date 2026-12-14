@@ -68,6 +68,11 @@ schema = """
           id INTEGER PRIMARY KEY AUTOINCREMENT, owner INTEGER REFERENCES users ON DELETE CASCADE,
           kind TEXT, payload BLOB);
         CREATE INDEX IF NOT EXISTS by_owner ON records(owner,kind);
+        CREATE TABLE IF NOT EXISTS family_access(
+          profile_id INTEGER REFERENCES records ON DELETE CASCADE,
+          viewer_id INTEGER REFERENCES users ON DELETE CASCADE,
+          granted_at INTEGER NOT NULL, PRIMARY KEY(profile_id,viewer_id));
+        CREATE INDEX IF NOT EXISTS family_access_by_viewer ON family_access(viewer_id);
         CREATE TABLE IF NOT EXISTS logs(
           medicine INTEGER REFERENCES records ON DELETE CASCADE, day TEXT, PRIMARY KEY(medicine,day));
 """
