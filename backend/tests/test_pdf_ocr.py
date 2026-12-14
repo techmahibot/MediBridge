@@ -82,3 +82,17 @@ def test_scan_rotation_can_be_corrected_without_rotating_native_text():
     assert [(row["value"], row["page"]) for row in extract_rows(pages)] == [
         ("10.5", 1), ("6500", 1), ("420000", 1), ("10.5", 2), ("6500", 2), ("420000", 2),
     ]
+
+
+def test_scanned_lipid_table_preserves_labelled_columns():
+    with pymupdf.open(ROOT / "frontend/public/samples/05-lipid-table.pdf") as original, pymupdf.open() as scanned:
+        source = original[0]
+        image = source.get_pixmap(dpi=200, colorspace=pymupdf.csGRAY)
+        page = scanned.new_page(width=source.rect.width, height=source.rect.height)
+        page.insert_image(page.rect, stream=image.tobytes("jpeg", jpg_quality=65))
+        pages = extract_pages(scanned.tobytes())
+
+    assert pages[0].source == "ocr"
+    assert [(row["value"], row["unit"], row["reference"]) for row in extract_rows(pages)] == [
+        ("177", "mg/dL", "<200"), ("49", "mg/dL", ""), ("161", "mg/dL", "<150"),
+    ]

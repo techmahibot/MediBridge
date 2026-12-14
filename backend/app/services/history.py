@@ -31,7 +31,7 @@ _COLUMNS = ("name", "value", "unit", "reference")
 _NUMBER = re.compile(r"-?[0-9]{1,12}(?:\.[0-9]{1,8})?")
 
 
-def extract_rows(pages):
+def extract_rows(pages, *, parse_pipes=True):
     rows = []
     for page in pages:
         table_columns = None
@@ -40,7 +40,7 @@ def extract_rows(pages):
                 continue
             if "|" in line:
                 parts = [part.strip() for part in line.split("|")]
-                if len(parts) == 4 and parts[0].lower() != "test name" and re.search(r"\d", parts[1]):
+                if parse_pipes and len(parts) == 4 and parts[0].lower() != "test name" and re.search(r"\d", parts[1]):
                     rows.append(dict(zip(_COLUMNS, parts), page=page.page))
                 table_columns = None
                 continue
