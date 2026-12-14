@@ -73,7 +73,7 @@ export function Review({ rows, title, today, save, pages, family }: Omit<Report,
 
 const groupOrder: RangeStatus[] = ["above", "below", "within", "unknown"];
 
-function ReportReadings({ rows }: { rows: Row[] }) {
+export function ReportReadings({ rows }: { rows: Row[] }) {
   if (!rows.length) return <p>This report has no reviewed measurements.</p>;
   const groups: Record<RangeStatus, Row[]> = { above: [], below: [], within: [], unknown: [] };
   for (const row of rows) groups[row.status ?? "unknown"].push(row);

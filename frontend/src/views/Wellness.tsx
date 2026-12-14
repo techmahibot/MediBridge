@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Apple, Check, Flame, Plus, Send, Trash2 } from "lucide-react";
 import { EmailVerification } from "./EmailAccount";
+import { FamilySharing } from "./FamilySharing";
 import { Family } from "./Family";
 import { request, type Account, type Save } from "./client";
 
@@ -101,6 +102,7 @@ export function Profile({user,save,emailAvailable}:Props & {emailAvailable:boole
       <p>Saved profile · {user.name} · {user.birthday || "Birth date unset"}</p>
     </form>
     <Family members={user.family} reports={user.reports} save={save} />
+    <FamilySharing members={user.family} verified={user.email_verified} />
     <EmailVerification verified={user.email_verified} available={emailAvailable} />
     <RecoveryCode />
     <AccountData save={save} />
