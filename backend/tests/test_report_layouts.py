@@ -37,3 +37,8 @@ def test_native_pdf_cells_are_reconstructed_in_reading_order():
             page.insert_text((x, 150), value)
         rows = extract_rows(extract_pages(document.tobytes()))
     assert rows == [{"name": "Haemoglobin", "value": "12.2", "unit": "g/dL", "reference": "12-15", "page": 1}]
+
+
+def test_ocr_pipe_rows_with_garbled_values_are_omitted():
+    page = ReportPage(page=1, source="ocr", text="St-zt | Te/5 | stot | utqoTboueey\nWBC | 6500 | cells/uL | 4000-11000")
+    assert [row["value"] for row in extract_rows([page])] == ["6500"]

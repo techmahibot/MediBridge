@@ -40,8 +40,11 @@ def extract_rows(pages, *, parse_pipes=True):
                 continue
             if "|" in line:
                 parts = [part.strip() for part in line.split("|")]
-                if parse_pipes and len(parts) == 4 and parts[0].lower() != "test name" and re.search(r"\d", parts[1]):
-                    rows.append(dict(zip(_COLUMNS, parts), page=page.page))
+                if parse_pipes and len(parts) == 4 and parts[0].lower() != "test name":
+                    value = parts[1]
+                    numeric = _NUMBER.fullmatch(value) if page.source == "ocr" else re.search(r"\d", value)
+                    if numeric:
+                        rows.append(dict(zip(_COLUMNS, parts), page=page.page))
                 table_columns = None
                 continue
 
