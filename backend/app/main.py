@@ -1,6 +1,7 @@
 import os
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.controllers.account import router as account_router
@@ -9,6 +10,12 @@ from app.controllers.reports import router as reports_router
 app = FastAPI(title="MediBridge")
 app.include_router(account_router)
 app.include_router(reports_router)
+
+
+@app.exception_handler(RequestValidationError)
+async def input_validation_error(_request: Request, exc: RequestValidationError):
+    detail = [{"loc": error["loc"], "msg": error["msg"], "type": error["type"]} for error in exc.errors()]
+    return JSONResponse({"detail": detail}, status_code=422)
 
 
 @app.middleware("http")

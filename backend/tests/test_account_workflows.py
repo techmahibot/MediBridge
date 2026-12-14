@@ -183,3 +183,14 @@ def test_family_reports_are_owner_scoped_and_compare_within_one_profile(accounts
     assert owner.delete(f"/api/v1/records/{relative}").status_code == 200
     assert owner.delete(f"/api/v1/family/{member}").status_code == 200
     assert owner.get("/api/v1/home").json()["family"] == []
+
+
+def test_validation_errors_do_not_echo_submitted_credentials(accounts):
+    owner, _ = accounts
+    response = owner.post("/api/v1/recovery/reset", json={
+        "email": "private-example@example.invalid", "password": "secret", "code": "another-secret",
+    })
+    assert response.status_code == 422
+    assert "secret" not in response.text
+    assert "private-example@example.invalid" not in response.text
+    assert all(set(error) == {"loc", "msg", "type"} for error in response.json()["detail"])
