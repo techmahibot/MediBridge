@@ -147,7 +147,7 @@ export default function Home() {
     setError("");
     try {
       await request(path, data, method);
-      if (path === "logout") { syncTabs(); return clear(); }
+      if (path === "logout" || path === "account") { syncTabs(); return clear(); }
       await refresh();
       if (path === "reports") navigate("Reports");
       return true;
