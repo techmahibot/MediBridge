@@ -80,3 +80,28 @@ def test_missed_day_breaks_streak():
     assert streak({"2026-12-10", "2026-12-11"}, today) == 2
     assert streak({"2026-12-10", "2026-12-12"}, today) == 1
     assert streak({"2026-12-10"}, today) == 0
+
+
+def test_recovery_code_is_single_use_and_revokes_existing_sessions(accounts):
+    owner, other = accounts
+    email = "owner@example.invalid"
+    credentials = {"email": email, "password": "test-password"}
+    route = "/api/v1/recovery"
+    assert owner.post(route + "/code", json={"password": "wrong-password"}).status_code == 400
+    old = owner.post(route + "/code", json={"password": credentials["password"]}).json()["code"]
+    current = owner.post(route + "/code", json={"password": credentials["password"]}).json()["code"]
+    payload = {"email": email, "password": "test-password-new"}
+    assert other.post(route + "/reset", json={**payload, "code": old}).status_code == 400
+    assert other.post(route + "/reset", json={
+        **payload, "email": "other@example.invalid", "code": current,
+    }).status_code == 400
+
+    with TestClient(owner.app) as signed_out:
+        assert signed_out.post(route + "/code", json={"password": credentials["password"]}).status_code == 401
+        assert signed_out.post(route + "/reset", json={**payload, "code": current}).status_code == 200
+        assert owner.get("/api/v1/home").status_code == 401
+        assert other.get("/api/v1/home").status_code == 200
+        assert signed_out.post(route + "/reset", json={**payload, "code": current}).status_code == 400
+        assert signed_out.post("/api/v1/login", json=credentials).status_code == 401
+        assert signed_out.post("/api/v1/login", json=payload).status_code == 200
+        assert signed_out.get("/api/v1/home").json()["email"] == email

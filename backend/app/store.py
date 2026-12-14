@@ -57,6 +57,8 @@ schema = """
           id INTEGER PRIMARY KEY, email TEXT UNIQUE, password TEXT, profile BLOB);
         CREATE TABLE IF NOT EXISTS sessions(
           token TEXT PRIMARY KEY, owner INTEGER REFERENCES users ON DELETE CASCADE, expires INTEGER);
+        CREATE TABLE IF NOT EXISTS recovery_codes(
+          owner INTEGER PRIMARY KEY REFERENCES users ON DELETE CASCADE, digest TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS records(
           id INTEGER PRIMARY KEY AUTOINCREMENT, owner INTEGER REFERENCES users ON DELETE CASCADE,
           kind TEXT, payload BLOB);

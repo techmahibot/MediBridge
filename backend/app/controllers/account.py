@@ -1,3 +1,4 @@
+import secrets
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
@@ -52,17 +53,78 @@ def signup(data: Registration, request: Request, response: Response):
     return {"id": owner}
 
 
+def lock_account(db, column: str, value):
+    if not hosted:
+        db.execute("BEGIN IMMEDIATE")
+    # Callers supply one of the two internal column names, never request input.
+    statement = f"SELECT id,password FROM users WHERE {column}=?"
+    return db.execute(statement + (" FOR UPDATE" if hosted else ""), (value,)).fetchone()
+
+
+def password_matches(user, password: str) -> bool:
+    try:
+        return bool(user and hasher.verify(user["password"], password))
+    except VerifyMismatchError:
+        return False
+
+
 @router.post("/login")
 def login(data: Credentials, request: Request, response: Response):
     with database() as db:
-        user = db.execute("SELECT id,password FROM users WHERE email=?", (digest(data.email.casefold()),)).fetchone()
-        try:
-            if not user or not hasher.verify(user["password"], data.password):
-                raise VerifyMismatchError()
-        except VerifyMismatchError:
+        user = lock_account(db, "email", digest(data.email.casefold()))
+        if not password_matches(user, data.password):
             raise HTTPException(401, "Email or password is incorrect.")
         new_session(db, response, user["id"], request.cookies.get("mb_session", ""))
     return {"id": user["id"]}
+
+
+class RecoverySetup(BaseModel):
+    password: str = Field(min_length=8, max_length=128)
+
+
+class ResetPassword(Credentials):
+    code: str = Field(pattern=r"^[A-Za-z0-9_-]{43}$")
+
+
+@router.post("/recovery/code")
+def generate_recovery_code(data: RecoverySetup, owner: int = Depends(current_user)):
+    code = secrets.token_urlsafe(32)
+    with database() as db:
+        user = lock_account(db, "id", owner)
+        if not password_matches(user, data.password):
+            raise HTTPException(400, "Current password is incorrect.")
+        db.execute(
+            "INSERT INTO recovery_codes(owner,digest) VALUES(?,?) "
+            "ON CONFLICT(owner) DO UPDATE SET digest=excluded.digest",
+            (owner, digest(code)),
+        )
+    return {"code": code}
+
+
+@router.post("/recovery/reset")
+def reset_password(data: ResetPassword, response: Response):
+    code_digest = digest(data.code)
+    with database() as db:
+        match = db.execute(
+            "SELECT u.id FROM users u JOIN recovery_codes r ON r.owner=u.id "
+            "WHERE u.email=? AND r.digest=?",
+            (digest(data.email.casefold()), code_digest),
+        ).fetchone()
+        if not match:
+            raise HTTPException(400, "Email or recovery code is incorrect.")
+        owner = match["id"]
+        password = hasher.hash(data.password)
+        lock_account(db, "id", owner)
+        consumed = db.execute(
+            "DELETE FROM recovery_codes WHERE owner=? AND digest=? RETURNING owner",
+            (owner, code_digest),
+        ).fetchone()
+        if not consumed:
+            raise HTTPException(400, "Email or recovery code is incorrect.")
+        db.execute("UPDATE users SET password=? WHERE id=?", (password, owner))
+        db.execute("DELETE FROM sessions WHERE owner=?", (owner,))
+    response.delete_cookie("mb_session")
+    return {"ok": True}
 
 
 @router.post("/logout")
