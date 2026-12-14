@@ -16,9 +16,11 @@ const sections = [
   { name: "Food assistant", icon: Apple }, { name: "Profile", icon: UserRound },
 ];
 
+const tabId = crypto.randomUUID();
+
 function syncTabs() {
   const channel = new BroadcastChannel("medibridge-account");
-  channel.postMessage("changed");
+  channel.postMessage(tabId);
   channel.close();
 }
 
@@ -140,7 +142,9 @@ export default function Home() {
     }).catch(() => identify()).finally(() => setLoading(false));
     window.addEventListener("signed-out", clear);
     const channel = new BroadcastChannel("medibridge-account");
-    channel.onmessage = () => window.location.reload();
+    channel.onmessage = event => {
+      if (event.data !== tabId) window.location.reload();
+    };
     return () => {
       channel.close();
       window.removeEventListener("signed-out", clear);
