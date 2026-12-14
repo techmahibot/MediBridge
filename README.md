@@ -22,6 +22,12 @@ Use fictional details and the samples built into the app.
 
 **Account recovery.** In **Profile → Account recovery**, enter your current password and generate a code. Store it privately. On the sign-in screen, select **Forgot password?** and enter the saved code with your email and a new password. A successful reset consumes the code and revokes active sessions. Generating a new code replaces the previous one.
 
+**Trend charts.** Save two or more reports for the same person, then open **Trends**. Match a test and unit to see readings by date and a table with the printed ranges and source pages.
+
+**Report guide.** Open a saved report and use **Ask about this report** for the recorded value, range context, or a doctor discussion question. Select **हिन्दी** to read the explanation in Hindi. **Prepare for a doctor visit** includes your questions and concerns in a printable summary.
+
+**Family and data controls.** Use **Profile** to manage private family profiles, download your account data as JSON, or delete the account after confirming your password. Choose a person when saving a report. Comparisons and trends keep each person's results separate.
+
 ## Architecture
 
 ```mermaid
@@ -53,11 +59,12 @@ flowchart LR
 
 ## Verification and scope
 
-The latest backend run passed **31 tests**. The suite covers scanned and mixed PDFs, labelled tables, one-time recovery codes, range boundaries, unconfirmed report saves, account isolation, report comparisons, and duplicate medicine check-ins. [See the tests](backend/tests)
+The latest backend run passed **38 tests**. The suite covers scanned and mixed PDFs, labelled tables, one-time recovery codes, range boundaries, upload acknowledgement, report saves, account export and deletion, family isolation, comparisons, and medicine check-ins. [See the tests](backend/tests)
 
-- **PDF support** covers selectable text and English OCR for up to five scanned pages per upload. Automatic extraction supports pipe-delimited rows and labelled, spaced or tab-separated tables containing Test, Result, Unit and Reference Range columns, including recognized heading variants. Other layouts can be reviewed and entered manually.
-- **Data scope** is fictional demo data. The app stores source text and reviewed readings. The original PDF is available during review. Clinical interpretation belongs with a qualified professional.
-- **Remaining scope** includes arbitrary lab layouts, evaluation against authorized real-world scans, and email-based recovery. The recovery code must be generated while signed in.
+- **Extraction benchmark.** Eight fictional cases score values, units, ranges and source pages separately. [See the benchmark and known failure cases](docs/report-benchmark.md).
+- **PDF support** covers selectable text and English OCR for up to five scanned pages per upload. Automatic extraction supports pipe-delimited rows and labelled, spaced or tab-separated tables containing Test, Result, Unit and Reference Range columns, including recognized heading variants. Sideways scans can be rotated at upload. Other layouts can be reviewed and entered manually.
+- **Data scope** is fictional demo data. Uploads require acknowledgement. The app stores source text and reviewed readings. The original PDF is available during review. Clinical interpretation belongs with a qualified professional.
+- **Remaining scope** includes arbitrary lab layouts, evaluation against authorized real-world scans, verified email and email-based recovery, and sharing a family profile between independent accounts. The current recovery code must be generated while signed in. The Hindi option covers the report guide.
 
 ## Run locally
 
