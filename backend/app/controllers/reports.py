@@ -14,9 +14,16 @@ MAX_BYTES = 10 * 1024 * 1024
 
 
 @router.post("/upload")
-def upload_report(file: UploadFile, response: Response, acknowledged: Annotated[bool, Form()] = False):
+def upload_report(
+    file: UploadFile,
+    response: Response,
+    acknowledged: Annotated[bool, Form()] = False,
+    rotation: Annotated[int, Form()] = 0,
+):
     if not acknowledged:
         raise HTTPException(400, "Confirm that MediBridge can process the PDF.")
+    if rotation not in (0, 90, 180, 270):
+        raise HTTPException(422, "Choose a scan rotation in steps of 90 degrees.")
     response.headers["Cache-Control"] = "no-store"
     if file.size is not None and file.size > MAX_BYTES:
         raise HTTPException(413, "Choose a PDF of 10 MB or less.")
@@ -28,7 +35,7 @@ def upload_report(file: UploadFile, response: Response, acknowledged: Annotated[
     if file.content_type != "application/pdf" or not data.startswith(b"%PDF-"):
         raise HTTPException(415, "Choose a valid PDF file.")
     try:
-        pages = extract_pages(data)
+        pages = extract_pages(data, rotation)
         return {"pages": pages, "rows": extract_rows(pages)}
     except ValueError as error:
         raise HTTPException(422, str(error)) from error

@@ -20,9 +20,10 @@ _MAX_OCR_PAGES = 5
 _MAX_EDGE_PIXELS = 2600
 
 
-def _recognize(page: pymupdf.Page, engine: PyTessBaseAPI) -> str:
+def _recognize(page: pymupdf.Page, engine: PyTessBaseAPI, rotation: int) -> str:
     scale = min(3.0, _MAX_EDGE_PIXELS / max(page.rect.width, page.rect.height))
-    image = page.get_pixmap(matrix=pymupdf.Matrix(scale, scale), colorspace=pymupdf.csGRAY)
+    matrix = pymupdf.Matrix(scale, scale).prerotate(rotation)
+    image = page.get_pixmap(matrix=matrix, colorspace=pymupdf.csGRAY)
     pixels = image.samples
     engine.SetImageBytes(pixels, image.width, image.height, 1, image.stride)
     engine.SetSourceResolution(216)
@@ -31,7 +32,7 @@ def _recognize(page: pymupdf.Page, engine: PyTessBaseAPI) -> str:
     return engine.GetUTF8Text().strip()
 
 
-def extract_pages(data: bytes) -> list[ReportPage]:
+def extract_pages(data: bytes, rotation: int = 0) -> list[ReportPage]:
     try:
         with _pdf_lock, pymupdf.open(stream=data, filetype="pdf") as document:
             if document.needs_pass:
@@ -46,7 +47,7 @@ def extract_pages(data: bytes) -> list[ReportPage]:
             if scanned:
                 with PyTessBaseAPI(path=str(_TESSDATA), lang="eng", oem=OEM.LSTM_ONLY, psm=PSM.AUTO) as engine:
                     for page in scanned:
-                        page.text = _recognize(document[page.page - 1], engine)
+                        page.text = _recognize(document[page.page - 1], engine, rotation)
                         page.source = "ocr" if page.text else "unreadable"
     except (pymupdf.FileDataError, RuntimeError) as error:
         raise ValueError("This PDF could not be read. Try a new copy.") from error

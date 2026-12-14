@@ -66,3 +66,19 @@ def test_grayscale_compressed_scans_keep_numeric_values(dpi, quality):
         ("6500", "cells/uL", "4000-11000"),
         ("420000", "cells/uL", "150000-400000"),
     ]
+
+
+def test_scan_rotation_can_be_corrected_without_rotating_native_text():
+    with pymupdf.open(NATIVE) as original, pymupdf.open() as mixed:
+        mixed.insert_pdf(original)
+        source = original[0]
+        scan = source.get_pixmap(dpi=150, colorspace=pymupdf.csGRAY)
+        page = mixed.new_page(width=source.rect.width, height=source.rect.height)
+        page.insert_image(page.rect, stream=scan.tobytes("jpeg", jpg_quality=65), rotate=90)
+        pages = extract_pages(mixed.tobytes(), rotation=90)
+
+    assert pages[0].source == "native"
+    assert pages[1].source == "ocr"
+    assert [(row["value"], row["page"]) for row in extract_rows(pages)] == [
+        ("10.5", 1), ("6500", 1), ("420000", 1), ("10.5", 2), ("6500", 2), ("420000", 2),
+    ]
