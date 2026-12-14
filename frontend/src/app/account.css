@@ -164,3 +164,5 @@ footer { margin-top: 42px; color: var(--muted); font-size: 13px; }
 .visitNotes form { margin-top: 10px; }
 .visitNotes textarea { display: block; width: 100%; margin-top: 6px; padding: 10px; font: inherit; border: 1px solid var(--line); border-radius: 8px; }
 .printedNote { white-space: pre-wrap; }
+.guideAnswer { padding: 14px; background: #f6faf9; border-radius: 10px; }
+.guideAnswer p + p { margin-top: 8px; }

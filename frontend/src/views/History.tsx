@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { Plus, Printer, Trash2, X } from "lucide-react";
+import { ReportGuide } from "./ReportGuide";
 import { request, type Account, type Report, type RangeStatus, type Row, type Save } from "./client";
 
 const rangeLabels = {
@@ -128,6 +129,7 @@ export function History({user, save, recent=false}:{user:Account;save:Save;recen
         </form>
       </details>
       <ReportReadings rows={report.rows} />
+      <ReportGuide report={report} />
       {report.pages.map(p => <div key={p.page}><h3>Source · Page {p.page}{p.source === "ocr" && " · OCR"}</h3><pre>{p.text || "No readable text on this page."}</pre></div>)}
       {!recent && <button onClick={() => {
         if (confirm("Delete this report and its measurements?")) save("records/"+report.id, {}, "DELETE");
