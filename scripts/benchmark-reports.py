@@ -30,6 +30,7 @@ class Case:
     label: str
     pdf: bytes
     expected: list
+    rotation: int = 0
 
 
 def rasterize(dpi, quality, rotation=0, sample="01-standard.pdf", fade=False):
@@ -52,6 +53,7 @@ def cases():
         Case("Compressed CBC at 110 DPI", rasterize(110, 45), CBC),
         Case("Faded CBC at 150 DPI", rasterize(150, 65, fade=True), CBC),
         Case("CBC rotated 90°", rasterize(150, 65, rotation=90), CBC),
+        Case("CBC rotated 90° with correction", rasterize(150, 65, rotation=90), CBC, rotation=90),
         Case("Scanned lipid table", rasterize(200, 65, sample="05-lipid-table.pdf"), LIPIDS),
     ]
 
@@ -61,7 +63,7 @@ def main():
     print("| --- | ---: | ---: | ---: | ---: | ---: | ---: |")
     for case in cases():
         try:
-            rows = extract_rows(extract_pages(case.pdf))
+            rows = extract_rows(extract_pages(case.pdf, case.rotation))
         except ValueError:
             rows = []
         matched = {}

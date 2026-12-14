@@ -27,6 +27,7 @@ function validateFile(file: File) {
 export default function ReportUpload({today, save, family}: {today:string; save:Save; family:FamilyMember[]}) {
   const [rows,setRows] = useState<Row[]>([]);
   const picker = useRef<HTMLInputElement>(null);
+  const [rotation, setRotation] = useState("0");
   const [acknowledged, setAcknowledged] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [pages, setPages] = useState<ReportPage[]>([]);
@@ -44,6 +45,7 @@ export default function ReportUpload({today, save, family}: {today:string; save:
     setOriginal("");
     setFile(null);
     setAcknowledged(false);
+    setRotation("0");
     setPages([]);
     setError("");
     setCopyStatus("Copy text");
@@ -75,6 +77,7 @@ export default function ReportUpload({today, save, family}: {today:string; save:
       const body = new FormData();
       body.append("file", pdf);
       body.append("acknowledged", "true");
+      if (typeof source !== "string") body.append("rotation", rotation);
       const result = await request<{pages:ReportPage[];rows:Row[]}>("reports/upload", body);
       setRows(result.rows);
       setOriginal(URL.createObjectURL(pdf));
@@ -145,6 +148,13 @@ export default function ReportUpload({today, save, family}: {today:string; save:
         </div>
         <h2>{file ? file.name : "Drag and drop your PDF here"}</h2>
         <p>{file ? Math.ceil(file.size / 1024) + " KB · PDF" : `PDF · Up to ${maxUploadMB} MB`}</p>
+        {file && <label className="scanRotation">Scan rotation<select value={rotation} disabled={busy}
+          onChange={event => setRotation(event.target.value)}>
+          <option value="0">Use original orientation</option>
+          <option value="90">Rotate clockwise 90°</option>
+          <option value="180">Rotate 180°</option>
+          <option value="270">Rotate counterclockwise 90°</option>
+        </select></label>}
         {file && <label className="check uploadConsent">
           <input type="checkbox" checked={acknowledged} disabled={busy} onChange={event => setAcknowledged(event.target.checked)} />
           I agree to send this PDF to MediBridge to extract its text.

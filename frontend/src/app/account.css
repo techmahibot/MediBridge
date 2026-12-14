@@ -167,3 +167,4 @@ footer { margin-top: 42px; color: var(--muted); font-size: 13px; }
 .guideAnswer { padding: 14px; background: #f6faf9; border-radius: 10px; }
 .guideAnswer p + p { margin-top: 8px; }
 .patientFilter { display: block; max-width: 250px; margin: 0 0 16px; text-align: left; }
+.scanRotation { display: block; max-width: 270px; margin: 0 auto 16px; text-align: left; }

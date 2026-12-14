@@ -1,6 +1,6 @@
 # Report extraction benchmark
 
-The benchmark runs against seven synthetic PDF cases using the same extraction code as the app. Four of the cases are raster variations generated from bundled fixtures. This small set measures behavior on those examples.
+The benchmark runs against eight synthetic PDF cases using the same extraction code as the app. Five of the cases are raster variations generated from bundled fixtures. This small set measures behavior on those examples.
 
 From the repository root, run:
 
@@ -17,9 +17,10 @@ Rows match by case-insensitive test name. Values, units, printed ranges and page
 | Image-only CBC | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 | 0 |
 | Compressed CBC at 110 DPI | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 | 0 |
 | Faded CBC at 150 DPI | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 | 0 |
-| CBC rotated 90° | 0/3 | 0/3 | 0/3 | 0/3 | 0/3 | 1 |
-| Scanned lipid table | 0/3 | 0/3 | 0/3 | 0/3 | 0/3 | 0 |
+| CBC rotated 90° | 0/3 | 0/3 | 0/3 | 0/3 | 0/3 | 0 |
+| CBC rotated 90° with correction | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 | 0 |
+| Scanned lipid table | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 | 0 |
 
-The native table aligned correctly, while the scanned version's text did not preserve the column boundaries needed by the parser. The rotated CBC produced a spurious row and none of the expected measurements. Rotate sideways scans before upload. For layouts with missing or unreliable rows, open the original PDF and correct or add measurements during review.
+The layout fallback recovered all three rows of the scanned lipid table, including the blank HDL range. The sideways CBC yielded no reviewed rows as uploaded. Choosing **Rotate clockwise 90°** recovered all three measurements. Check the original PDF, especially when a scan looks tilted or has missing rows.
 
 These observations describe the bundled synthetic cases. They do not establish accuracy on patient reports.
