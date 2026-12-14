@@ -4,6 +4,7 @@ import { Activity, Apple, ChartNoAxesCombined, ChartLine, ChevronRight, FileText
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { identify, request, type Account, type Save } from "../views/client";
 import ReportUpload from "../views/ReportUpload";
+import { EmailLinkAction, useEmailLink } from "../views/EmailAccount";
 import { PatientReports } from "../views/Family";
 import { Trends } from "../views/Trends";
 import { History, Compare } from "../views/History";
@@ -25,11 +26,12 @@ function Brand() {
   return <div className="brand"><Activity aria-hidden="true" />MediBridge</div>;
 }
 
-function Auth({ refresh }: { refresh: () => Promise<void> }) {
-  const [mode, setMode] = useState<"login" | "signup" | "reset">("login");
+function Auth({ refresh, emailAvailable }: { refresh: () => Promise<void>; emailAvailable: boolean }) {
+  const [mode, setMode] = useState<"login" | "signup" | "reset" | "email-reset">("login");
   const [notice, setNotice] = useState("");
   const signup = mode === "signup";
   const reset = mode === "reset";
+  const emailReset = mode === "email-reset";
   function changeMode(next: typeof mode) {
     setError("");
     setNotice("");
@@ -43,6 +45,11 @@ function Auth({ refresh }: { refresh: () => Promise<void> }) {
     setError("");
     try {
       const fields = Object.fromEntries(new FormData(event.currentTarget));
+      if (emailReset) {
+        await request("email/recovery/request", { email: fields.email });
+        setNotice("If the address belongs to a verified account, a reset link will arrive by email.");
+        return;
+      }
       if (reset) {
         await request("recovery/reset", { ...fields, code: String(fields.code).trim() });
         changeMode("login");
@@ -77,20 +84,22 @@ function Auth({ refresh }: { refresh: () => Promise<void> }) {
     </aside>
     <div className="authBox">
       <form key={mode} className="stack" onSubmit={submit}>
-        <h2>{reset ? "Reset your password" : signup ? "Create your account" : "Welcome back"}</h2>
-        <p>{reset ? "Use the recovery code you saved from your profile." : signup ? "Set up your personal health dashboard." : "Sign in to your MediBridge account."}</p>
+        <h2>{reset || emailReset ? "Reset your password" : signup ? "Create your account" : "Welcome back"}</h2>
+        <p>{emailReset ? "Enter your verified email address." : reset ? "Use the recovery code you saved from your profile." : signup ? "Set up your personal health dashboard." : "Sign in to your MediBridge account."}</p>
         {signup && <label>Full name<input name="name" required maxLength={80} autoComplete="name" placeholder="Your name" /></label>}
         <label>Email address<input name="email" required type="email" autoComplete="email" placeholder="you@example.com" /></label>
         {reset && <label>Recovery code<input name="code" required maxLength={80} autoComplete="off" spellCheck={false} /></label>}
-        <label>{reset ? "New password" : "Password"}<input name="password" type="password" minLength={8} maxLength={128} required autoComplete={signup || reset ? "new-password" : "current-password"} placeholder="At least 8 characters" /></label>
+        {!emailReset && <label>{reset ? "New password" : "Password"}<input name="password" type="password" minLength={8} maxLength={128} required autoComplete={signup || reset ? "new-password" : "current-password"} placeholder="At least 8 characters" /></label>}
         {error && <p role="alert">{error}</p>}
         {notice && <p role="status">{notice}</p>}
-        <button className="primary" disabled={busy}>{busy ? "Please wait…" : reset ? "Reset password" : signup ? "Create account" : "Sign in"}<ChevronRight /></button>
+        <button className="primary" disabled={busy}>{busy ? "Please wait…" : emailReset ? "Send reset link" : reset ? "Reset password" : signup ? "Create account" : "Sign in"}<ChevronRight /></button>
         <div className="switch authLinks">
           <button disabled={busy} type="button" onClick={() => changeMode(mode === "login" ? "signup" : "login")}>
             {mode === "login" ? "Sign up" : "Back to sign in"}
           </button>
-          {mode === "login" && <button disabled={busy} type="button" onClick={() => changeMode("reset")}>Forgot password?</button>}
+          {mode === "login" && <button disabled={busy} type="button" onClick={() => changeMode(emailAvailable ? "email-reset" : "reset")}>Forgot password?</button>}
+          {emailReset && <button disabled={busy} type="button" onClick={() => changeMode("reset")}>Use recovery code</button>}
+          {reset && emailAvailable && <button disabled={busy} type="button" onClick={() => changeMode("email-reset")}>Use email link</button>}
         </div>
       </form>
     </div>
@@ -98,6 +107,8 @@ function Auth({ refresh }: { refresh: () => Promise<void> }) {
 }
 
 export default function Home() {
+  const [link, closeLink] = useEmailLink();
+  const [emailAvailable, setEmailAvailable] = useState(false);
   const [user, setUser] = useState<Account | null>(null);
   const [loading, setLoading] = useState(true);
   const [screen, setScreen] = useState("Overview");
@@ -122,6 +133,7 @@ export default function Home() {
     window.scrollTo(0, 0);
   }, []);
   useEffect(() => {
+    request<{ email_available: boolean }>("auth/options").then(options => setEmailAvailable(options.email_available)).catch(() => {});
     request<Account>("home").then(account => {
       identify(account.id);
       setUser(account);
@@ -162,8 +174,9 @@ export default function Home() {
     }
   };
 
+  if (link) return <EmailLinkAction key={link.token} link={link} close={closeLink} onReset={() => { clear(); syncTabs(); }} />;
   if (loading) return <main>Opening MediBridge…</main>;
-  if (!user) return <Auth refresh={refresh} />;
+  if (!user) return <Auth refresh={refresh} emailAvailable={emailAvailable} />;
   const taken = user.medicines.filter(m => m.days.includes(user.today)).length;
   return <>
     <header><div className="bar">
@@ -199,7 +212,7 @@ export default function Home() {
           {screen === "Trends" && <PatientReports user={user} render={reports => <Trends reports={reports} />} />}
           {screen === "Medicines" && <Medicines user={user} save={save}/>}
           {screen === "Food assistant" && <Food />}
-          {screen === "Profile" && <Profile user={user} save={save}/>}
+          {screen === "Profile" && <Profile user={user} save={save} emailAvailable={emailAvailable} />}
         </fieldset>
         <footer>Demo · Use fictional information only. For education and tracking, not diagnosis or treatment.</footer>
       </main>

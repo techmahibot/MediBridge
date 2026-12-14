@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Apple, Check, Flame, Plus, Send, Trash2 } from "lucide-react";
+import { EmailVerification } from "./EmailAccount";
 import { Family } from "./Family";
 import { request, type Account, type Save } from "./client";
 
@@ -83,7 +84,7 @@ function AccountData({ save }: { save: Save }) {
   </section>;
 }
 
-export function Profile({user,save}:Props) {
+export function Profile({user,save,emailAvailable}:Props & {emailAvailable:boolean}) {
   const [editing,setEditing] = useState(false);
   return <div className="stack left">
     <h1>Your profile</h1>
@@ -100,6 +101,7 @@ export function Profile({user,save}:Props) {
       <p>Saved profile · {user.name} · {user.birthday || "Birth date unset"}</p>
     </form>
     <Family members={user.family} reports={user.reports} save={save} />
+    <EmailVerification verified={user.email_verified} available={emailAvailable} />
     <RecoveryCode />
     <AccountData save={save} />
   </div>;

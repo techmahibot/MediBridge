@@ -5,7 +5,7 @@ export type FamilyMember = { id: number; name: string };
 export type Report = { id: number; family_id?: number | null; title: string; date: string; rows: Row[]; pages: Page[] };
 export type Medicine = { id: number; name: string; time: string; note: string; days: string[]; streak: number };
 export type Account = {
-  name: string; id: number; email: string; birthday: string | null; today: string;
+  name: string; id: number; email: string; email_verified: boolean; birthday: string | null; today: string;
   reports: Report[]; medicines: Medicine[]; family: FamilyMember[];
 };
 export type Save = (path: string, data: object, method?: string) => Promise<boolean | void>;
