@@ -18,6 +18,10 @@ Use fictional details and the samples built into the app.
 
 **Scanned PDF demo.** In the live app, go to **Reports → Upload report → Scanned CBC**. Look for **Page 1 · OCR** and choose **Open original PDF** to check the extracted values before saving.
 
+**Lipid panel table.** Open the fictional **Lipid panel table** to see labelled PDF columns parsed without pipe separators. Its HDL row has a blank range, so the app leaves it **Unable to assess**.
+
+**Account recovery.** In **Profile → Account recovery**, enter your current password and generate a code. Store it privately. On the sign-in screen, select **Forgot password?** and enter the saved code with your email and a new password. A successful reset consumes the code and revokes active sessions. Generating a new code replaces the previous one.
+
 ## Architecture
 
 ```mermaid
@@ -49,11 +53,11 @@ flowchart LR
 
 ## Verification and scope
 
-The latest backend run passed **24 tests**. The suite covers scanned and mixed PDFs, range boundaries, unconfirmed report saves, account isolation, report comparisons, and duplicate medicine check-ins. [See the tests](backend/tests)
+The latest backend run passed **31 tests**. The suite covers scanned and mixed PDFs, labelled tables, one-time recovery codes, range boundaries, unconfirmed report saves, account isolation, report comparisons, and duplicate medicine check-ins. [See the tests](backend/tests)
 
-- **PDF support** covers selectable text and English OCR for up to five scanned pages per upload. Automatic row extraction expects four columns separated by vertical bars. Other layouts can be reviewed and entered manually.
+- **PDF support** covers selectable text and English OCR for up to five scanned pages per upload. Automatic extraction supports pipe-delimited rows and labelled, spaced or tab-separated tables containing Test, Result, Unit and Reference Range columns, including recognized heading variants. Other layouts can be reviewed and entered manually.
 - **Data scope** is fictional demo data. The app stores source text and reviewed readings. The original PDF is available during review. Clinical interpretation belongs with a qualified professional.
-- **Next improvements** are broader lab layouts, varied scans for OCR evaluation, and account recovery.
+- **Remaining scope** includes arbitrary lab layouts, evaluation against authorized real-world scans, and email-based recovery. The recovery code must be generated while signed in.
 
 ## Run locally
 
