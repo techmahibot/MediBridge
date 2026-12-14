@@ -59,6 +59,11 @@ schema = """
           token TEXT PRIMARY KEY, owner INTEGER REFERENCES users ON DELETE CASCADE, expires INTEGER);
         CREATE TABLE IF NOT EXISTS recovery_codes(
           owner INTEGER PRIMARY KEY REFERENCES users ON DELETE CASCADE, digest TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS verified_emails(
+          owner INTEGER PRIMARY KEY REFERENCES users ON DELETE CASCADE, verified_at INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS email_links(
+          owner INTEGER REFERENCES users ON DELETE CASCADE, purpose TEXT, digest TEXT UNIQUE NOT NULL,
+          expires INTEGER NOT NULL, sent_at INTEGER NOT NULL, PRIMARY KEY(owner,purpose));
         CREATE TABLE IF NOT EXISTS records(
           id INTEGER PRIMARY KEY AUTOINCREMENT, owner INTEGER REFERENCES users ON DELETE CASCADE,
           kind TEXT, payload BLOB);
