@@ -59,12 +59,12 @@ flowchart LR
 
 ## Verification and scope
 
-The latest backend run passed **38 tests**. The suite covers scanned and mixed PDFs, labelled tables, one-time recovery codes, range boundaries, upload acknowledgement, report saves, account export and deletion, family isolation, comparisons, and medicine check-ins. [See the tests](backend/tests)
+The latest backend run passed **44 tests**. The suite covers scanned and mixed PDFs, labelled tables, one-time recovery codes, verified email and family sharing, range boundaries, upload acknowledgement, report saves, account export and deletion, family isolation, comparisons, and medicine check-ins. [See the tests](backend/tests)
 
 - **Extraction benchmark.** Eight fictional cases score values, units, ranges and source pages separately. [See the benchmark and known failure cases](docs/report-benchmark.md).
 - **PDF support** covers selectable text and English OCR for up to five scanned pages per upload. Automatic extraction supports pipe-delimited rows and labelled, spaced or tab-separated tables containing Test, Result, Unit and Reference Range columns, including recognized heading variants. Sideways scans can be rotated at upload. Other layouts can be reviewed and entered manually.
 - **Data scope** is fictional demo data. Uploads require acknowledgement. The app stores source text and reviewed readings. The original PDF is available during review. Clinical interpretation belongs with a qualified professional.
-- **Remaining scope** includes arbitrary lab layouts, evaluation against authorized real-world scans, verified email and email-based recovery, and sharing a family profile between independent accounts. The current recovery code must be generated while signed in. The Hindi option covers the report guide.
+- **Remaining scope** includes arbitrary lab layouts, evaluation against authorized real-world scans, and production privacy and security review. Email verification and recovery require a configured sender. Both accounts must verify their addresses before sharing. [Email and sharing setup](docs/email-and-sharing.md). The Hindi option covers the report guide.
 
 ## Run locally
 
