@@ -4,6 +4,7 @@ import { Activity, Apple, ChartNoAxesCombined, ChartLine, ChevronRight, FileText
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { identify, request, type Account, type Save } from "../views/client";
 import ReportUpload from "../views/ReportUpload";
+import { PatientReports } from "../views/Family";
 import { Trends } from "../views/Trends";
 import { History, Compare } from "../views/History";
 import { Medicines, Food, Profile } from "../views/Wellness";
@@ -192,10 +193,10 @@ export default function Home() {
             <h2>Recent reports</h2>
             <History user={user} save={save} recent />
           </div>}
-          {screen === "Upload" && <ReportUpload today={user.today} save={save} />}
+          {screen === "Upload" && <ReportUpload family={user.family} today={user.today} save={save} />}
           {screen === "Reports" && <div className="left"><div className="row"><h1>Reports</h1><button className="primary" onClick={() => navigate("Upload")}><Upload />Upload report</button></div><History user={user} save={save}/></div>}
-          {screen === "Compare" && <Compare reports={user.reports} />}
-          {screen === "Trends" && <Trends reports={user.reports} />}
+          {screen === "Compare" && <PatientReports user={user} render={reports => <Compare reports={reports} />} />}
+          {screen === "Trends" && <PatientReports user={user} render={reports => <Trends reports={reports} />} />}
           {screen === "Medicines" && <Medicines user={user} save={save}/>}
           {screen === "Food assistant" && <Food />}
           {screen === "Profile" && <Profile user={user} save={save}/>}

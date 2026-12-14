@@ -5,7 +5,7 @@ import {
 } from "lucide-react";
 
 import { Review } from "./History";
-import { request, type Row, type Page as ReportPage, type Save } from "./client";
+import { request, type FamilyMember, type Row, type Page as ReportPage, type Save } from "./client";
 
 const samples = [
   { name: "05-lipid-table.pdf", title: "Lipid panel table", description: "Labelled PDF columns", icon: ClipboardList },
@@ -24,7 +24,7 @@ function validateFile(file: File) {
   return "";
 }
 
-export default function ReportUpload({today, save}: {today:string; save:Save}) {
+export default function ReportUpload({today, save, family}: {today:string; save:Save; family:FamilyMember[]}) {
   const [rows,setRows] = useState<Row[]>([]);
   const picker = useRef<HTMLInputElement>(null);
   const [acknowledged, setAcknowledged] = useState(false);
@@ -112,7 +112,7 @@ export default function ReportUpload({today, save}: {today:string; save:Save}) {
         {pages.some(page => page.source === "unreadable") && (
           <p>Some pages had no readable text. Open the original PDF to review them.</p>
         )}
-        <Review today={today} save={save} rows={rows} pages={pages} title={file?.name ?? "Report"} />
+        <Review family={family} today={today} save={save} rows={rows} pages={pages} title={file?.name ?? "Report"} />
         {pages.map(({ page, text, source }) => (
           <article key={page}>
             <h2>Page {page}{source === "ocr" && " · OCR"}{source === "unreadable" && " · No readable text"}</h2>

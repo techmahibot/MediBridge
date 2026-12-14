@@ -1,11 +1,12 @@
 export type Page = { page: number; text: string; source?: "native" | "ocr" | "unreadable" };
 export type RangeStatus = "above" | "below" | "within" | "unknown";
 export type Row = { status?: RangeStatus; name: string; value: string; unit: string; reference: string; page: number };
-export type Report = { id: number; title: string; date: string; rows: Row[]; pages: Page[] };
+export type FamilyMember = { id: number; name: string };
+export type Report = { id: number; family_id?: number | null; title: string; date: string; rows: Row[]; pages: Page[] };
 export type Medicine = { id: number; name: string; time: string; note: string; days: string[]; streak: number };
 export type Account = {
   name: string; id: number; email: string; birthday: string | null; today: string;
-  reports: Report[]; medicines: Medicine[];
+  reports: Report[]; medicines: Medicine[]; family: FamilyMember[];
 };
 export type Save = (path: string, data: object, method?: string) => Promise<boolean | void>;
 

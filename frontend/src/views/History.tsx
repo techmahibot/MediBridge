@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { Plus, Printer, Trash2, X } from "lucide-react";
 import { ReportGuide } from "./ReportGuide";
-import { request, type Account, type Report, type RangeStatus, type Row, type Save } from "./client";
+import { request, type Account, type FamilyMember, type Report, type RangeStatus, type Row, type Save } from "./client";
 
 const rangeLabels = {
   above: "↑ Above reported range",
@@ -15,7 +15,7 @@ function RangeLabel({status}: {status: RangeStatus}) {
   return <span className={"rangeLabel " + status}>{rangeLabels[status]}</span>;
 }
 
-export function Review({ rows, title, today, save, pages }: Omit<Report,"date"|"id"> & {today:string; save:Save}) {
+export function Review({ rows, title, today, save, pages, family }: Omit<Report,"date"|"id"> & {today:string; save:Save; family:FamilyMember[]}) {
   const [values, setValues] = useState(rows);
   const [confirmed, setConfirmed] = useState(false);
   const [preview, setPreview] = useState<{rows: Row[]; statuses?: RangeStatus[]}>();
@@ -37,7 +37,7 @@ export function Review({ rows, title, today, save, pages }: Omit<Report,"date"|"
   return <form className="stack panel" onSubmit={event => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    save("reports", { title:data.get("title"), collected:data.get("date"), pages, rows:values, confirmed });
+    save("reports", { title:data.get("title"), collected:data.get("date"), pages, rows:values, confirmed, family_id:Number(data.get("family")) || null });
   }}>
     <h2>Review before saving</h2>
     <p>Check each row against the source text below. Only save your own results. Labels update as you edit. Leave unknown ranges blank.</p>
@@ -45,6 +45,10 @@ export function Review({ rows, title, today, save, pages }: Omit<Report,"date"|"
       <label>Report name<input required name="title" defaultValue={title} maxLength={150}/></label>
       <label>Report date<input required name="date" type="date" max={today}/></label>
     </div>
+    {family.length > 0 && <label>Report belongs to<select name="family">
+      <option value="">Me</option>
+      {family.map(member => <option key={member.id} value={member.id}>{member.name}</option>)}
+    </select></label>}
     {!values.length && <p>No measurements selected. Add a row to enable comparisons or save the text alone.</p>}
     {values.map((row, i) => <div className="fields" key={i}>
       <div className="rangePreview">
@@ -106,11 +110,13 @@ export function History({user, save, recent=false}:{user:Account;save:Save;recen
     window.print();
   }
 
+  const nameFor = (report: Report) => user.family.find(member => member.id === report.family_id)?.name;
+
   if (!user.reports.length) return <p className="panel">Your saved reports will appear here.</p>;
   return <>
     {user.reports.slice(0,recent ? 3 : undefined).map(report =>
     <details key={report.id} className="panel">
-      <summary>{report.title} · {report.date}</summary>
+      <summary>{report.title} · {report.date}{nameFor(report) && " · " + nameFor(report)}</summary>
       <button type="button" onClick={() => printSummary(report)}><Printer size={18} />Print summary</button>
       <details className="visitNotes">
         <summary>Prepare for a doctor visit</summary>
@@ -140,6 +146,7 @@ export function History({user, save, recent=false}:{user:Account;save:Save;recen
         <p>MediBridge · {printReport.visit ? "Doctor visit summary" : "Report summary"}</p>
         <h1>{printReport.report.title}</h1>
         <p>Report date {printReport.report.date}</p>
+        {nameFor(printReport.report) && <p>Profile · {nameFor(printReport.report)}</p>}
         <ReportReadings rows={printReport.report.rows} />
         {printReport.visit?.concerns && <><h2>Concerns</h2><p className="printedNote">{printReport.visit.concerns}</p></>}
         {printReport.visit?.questions && <><h2>Questions for your doctor</h2><p className="printedNote">{printReport.visit.questions}</p></>}

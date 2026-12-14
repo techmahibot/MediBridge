@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Apple, Check, Flame, Plus, Send, Trash2 } from "lucide-react";
+import { Family } from "./Family";
 import { request, type Account, type Save } from "./client";
 
 type Props = {user:Account;save:Save};
@@ -98,6 +99,7 @@ export function Profile({user,save}:Props) {
       <button className="primary" disabled={!editing}>Save details</button>
       <p>Saved profile · {user.name} · {user.birthday || "Birth date unset"}</p>
     </form>
+    <Family members={user.family} reports={user.reports} save={save} />
     <RecoveryCode />
     <AccountData save={save} />
   </div>;
