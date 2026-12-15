@@ -115,12 +115,14 @@ export default function Home() {
   const [focusedReport, setFocusedReport] = useState<number>();
   const [focusSamples, setFocusSamples] = useState(false);
   const [error, setError] = useState("");
+  const [feedback, setFeedback] = useState("");
   const [busy, setBusy] = useState(false);
 
   function navigate(name: Screen) {
     setScreen(name);
     setFocusedReport(undefined);
     setFocusSamples(false);
+    setFeedback("");
     setError("");
     window.scrollTo(0, 0);
   }
@@ -134,6 +136,7 @@ export default function Home() {
     setUser(null);
     setScreen("Overview");
     setError("");
+    setFeedback("");
     window.scrollTo(0, 0);
   }, []);
   useEffect(() => {
@@ -162,6 +165,12 @@ export default function Home() {
     return () => clearInterval(timer);
   }, [user]);
 
+  useEffect(() => {
+    if (!feedback) return;
+    const timer = window.setTimeout(() => setFeedback(""), 5000);
+    return () => window.clearTimeout(timer);
+  }, [feedback]);
+
   const save: Save = async (path, data, method) => {
     setBusy(true);
     setError("");
@@ -169,7 +178,12 @@ export default function Home() {
       await request(path, data, method);
       if (path === "logout" || path === "account") { syncTabs(); return clear(); }
       await refresh();
-      if (path === "reports") navigate("Reports");
+      if (path === "reports") {
+        navigate("Reports");
+        setFeedback("Report saved to your library.");
+      } else if (path.startsWith("medicines/")) {
+        setFeedback("taken" in data && data.taken ? "Medicine check-in saved." : "Medicine check-in undone.");
+      }
       return true;
     } catch (cause) {
       setError((cause as Error).message);
@@ -193,6 +207,7 @@ export default function Home() {
   }
   return <Workspace user={user} screen={screen} navigate={navigate} openReport={openReport} signOut={() => { void save("logout", {}); }} busy={busy}>
         {error && <p role="alert">{error}</p>}
+        {feedback && <div className="appFeedback" role="status">{feedback}<button aria-label="Dismiss message" onClick={() => setFeedback("")}>Dismiss</button></div>}
         <fieldset disabled={busy}>
           {screen === "Overview" && <Dashboard user={user} go={navigate} save={save} openReport={openReport} openSamples={openSamples} />}
           {screen === "Upload" && <ReportUpload family={user.family} today={user.today} save={save} focusSamples={focusSamples} />}

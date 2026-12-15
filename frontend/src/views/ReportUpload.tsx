@@ -32,6 +32,7 @@ export default function ReportUpload({today, save, family, focusSamples = false}
   const [acknowledged, setAcknowledged] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [pages, setPages] = useState<ReportPage[]>([]);
+  const [sourcePage, setSourcePage] = useState(1);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -54,6 +55,7 @@ export default function ReportUpload({today, save, family, focusSamples = false}
     setAcknowledged(false);
     setRotation("0");
     setPages([]);
+    setSourcePage(1);
     setError("");
     setCopyStatus("Copy text");
   }
@@ -107,37 +109,46 @@ export default function ReportUpload({today, save, family, focusSamples = false}
   }
 
   if (pages.length) {
-    return (
-      <section className="results">
-        <button onClick={reset}><ArrowLeft size={18} /> New report</button>
-        <h1>Extracted text</h1>
-        <div className="summary">
-          <FileText /><span>{file?.name}</span>
-          <button onClick={copyText}>{copyStatus === "Copied" ? <Check /> : <Copy />} {copyStatus}</button>
-        </div>
+    const current = pages.find(page => page.page === sourcePage) ?? pages[0];
+    return <section className="results">
+      <button className="dashLink" onClick={reset}><ArrowLeft size={18} /> New report</button>
+      <h1>Review your report</h1>
+      <div className="summary">
+        <FileText /><span>{file?.name} · {pages.length} {pages.length === 1 ? "page" : "pages"}</span>
+        <button onClick={copyText}>{copyStatus === "Copied" ? <Check /> : <Copy />} {copyStatus}</button>
+      </div>
+      <div className="reviewJump">
+        <a href="#report-readings">Edit readings</a>
+        <a href="#report-source">Source text</a>
         {original && <a href={original} target="_blank" rel="noreferrer">Open original PDF</a>}
-        {pages.some(page => page.source === "ocr") && (
-          <p>Some text was read from a scan. Check values, decimal points, units and ranges against the original PDF before saving.</p>
-        )}
-        {pages.some(page => page.source === "unreadable") && (
-          <p>Some pages had no readable text. Open the original PDF to review them.</p>
-        )}
-        <Review family={family} today={today} save={save} rows={rows} pages={pages} title={file?.name ?? "Report"} />
-        {pages.map(({ page, text, source }) => (
-          <article key={page}>
-            <h2>Page {page}{source === "ocr" && " · OCR"}{source === "unreadable" && " · No readable text"}</h2>
-            <pre>{text.trim() ? text : "Check the original PDF for this page."}</pre>
-          </article>
-        ))}
-      </section>
-    );
+      </div>
+      {pages.some(page => page.source === "ocr") && (
+        <p className="reviewCallout">Some text was read from a scan. Check the values, decimals, units and ranges against the original PDF.</p>
+      )}
+      {pages.some(page => page.source === "unreadable") && (
+        <p className="reviewCallout">Some pages had no readable text. Open the original PDF to review them.</p>
+      )}
+      <div className="reviewLayout">
+        <div className="reviewEditor" id="report-readings">
+          <Review family={family} today={today} save={save} rows={rows} pages={pages} title={file?.name ?? "Report"} />
+        </div>
+        <aside className="sourcePanel" id="report-source" aria-labelledby="source-heading">
+          <h2 id="source-heading">Source text</h2>
+          {pages.length > 1 && <label>Source page<select value={current.page} onChange={event => setSourcePage(Number(event.target.value))}>
+            {pages.map(page => <option key={page.page} value={page.page}>Page {page.page}</option>)}
+          </select></label>}
+          <h3>Page {current.page}{current.source === "ocr" && " · OCR"}{current.source === "unreadable" && " · No readable text"}</h3>
+          <pre tabIndex={0}>{current.text.trim() ? current.text : "Check the original PDF for this page."}</pre>
+        </aside>
+      </div>
+    </section>;
   }
 
   return (
     <>
       <h1>Upload a lab report</h1>
       <p className="intro">Extract text from a PDF and review it page by page.</p>
-      <section className={dragging ? "drop active" : "drop"}
+      <section aria-busy={busy} className={dragging ? "drop active" : "drop"}
         onDragOver={event => { event.preventDefault(); if (!busy) setDragging(true); }}
         onDragLeave={event => {
           if (!event.currentTarget.contains(event.relatedTarget as Node)) setDragging(false);
@@ -175,6 +186,7 @@ export default function ReportUpload({today, save, family, focusSamples = false}
           {file && <button disabled={busy} onClick={reset}><X size={17} /> Clear</button>}
         </div>
       </section>
+      {busy && <p className="uploadStatus" role="status">Reading your PDF. Scanned pages can take a little longer.</p>}
       {error && <p role="alert">{error}</p>}
       <p className="privacy"><ShieldCheck size={17} /> Use fictional reports only.</p>
       <section className="samples" ref={sampleList} tabIndex={-1} aria-label="Sample reports">
