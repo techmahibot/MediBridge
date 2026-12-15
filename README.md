@@ -6,11 +6,11 @@
 
 I built MediBridge as a solo full-stack project around a common problem. Lab results arrive as PDFs, and comparing two reports means finding the same measurement, checking the units, and reading each lab's printed range. MediBridge brings those steps into one review screen and keeps the original page number next to every measurement.
 
-![MediBridge report screen showing fictional CBC results grouped by the ranges printed on the report](docs/screenshots/report-review.png)
+![MediBridge dashboard showing fictional saved reports, medicine check-ins, and search](docs/screenshots/dashboard.png)
 
 ## Two-minute demo
 
-Use fictional details and the samples built into the app.
+Use fictional details and the samples built into the app. On the dashboard, **Try a sample** opens the sample picker. Use **Search workspace** or **⌘/Ctrl+K** to jump to a report or tool.
 
 1. **Review a report.** After signing up, go to **Reports → Upload report → Standard CBC**. Check the readings, enter a collection date, and save. The synthetic sample shows platelets above the reported range, haemoglobin below it, and WBC within it.
 2. **Compare two reports.** Save **Missing range** with a different date. Open it to see **Unable to assess** beside haemoglobin, then use **Compare** to see which measurements can be compared across both reports.
