@@ -1,5 +1,10 @@
+import base64
+from email import policy
+from email.parser import BytesParser
+
 import httpx
 import pytest
+
 
 @pytest.fixture
 def account_email(tmp_path, monkeypatch):
@@ -11,39 +16,62 @@ def account_email(tmp_path, monkeypatch):
     return account_email
 
 
-def test_mail_options_require_a_key_sender_and_origin(account_email, monkeypatch):
-    monkeypatch.setenv("RESEND_API_KEY", "test-key")
-    monkeypatch.setenv("MEDIBRIDGE_EMAIL_FROM", "MediBridge <from@example.invalid>")
+def test_mail_options_require_oauth_sender_and_origin(account_email, monkeypatch):
+    monkeypatch.setenv("GMAIL_OAUTH_CLIENT_ID", "test-client")
+    monkeypatch.setenv("GMAIL_OAUTH_CLIENT_SECRET", "test-secret")
+    monkeypatch.setenv("GMAIL_OAUTH_REFRESH_TOKEN", "test-refresh")
+    monkeypatch.setenv("MEDIBRIDGE_EMAIL_FROM", "from@example.invalid")
     monkeypatch.setenv("MEDIBRIDGE_WEB_ORIGIN", "http://public.example.invalid")
     assert account_email.mail_settings() is None
     monkeypatch.setenv("MEDIBRIDGE_WEB_ORIGIN", "https://demo.example.invalid/")
-    assert account_email.mail_settings() == (
-        "https://demo.example.invalid", "test-key", "MediBridge <from@example.invalid>",
+    assert account_email.mail_settings() == account_email.GmailSettings(
+        "https://demo.example.invalid", "from@example.invalid", "test-client", "test-secret", "test-refresh",
     )
-    monkeypatch.delenv("RESEND_API_KEY")
+    monkeypatch.delenv("GMAIL_OAUTH_REFRESH_TOKEN")
     assert account_email.mail_settings() is None
 
 
-@pytest.mark.parametrize("purpose, lifetime", [
+@pytest.mark.parametrize("purpose,lifetime", [
     ("verify-email", "24 hours"),
     ("reset-email", "30 minutes"),
 ])
-def test_resend_message_contains_a_fragment_link(account_email, monkeypatch, purpose, lifetime):
+def test_gmail_refreshes_access_and_sends_fragment_links(account_email, monkeypatch, purpose, lifetime):
     destination = "recipient@example.invalid"
     calls = []
 
-    def fake_post(url, *, headers, json, timeout):
-        calls.append((url, headers, json, timeout))
-        return httpx.Response(200, request=httpx.Request("POST", url))
+    def fake_post(url, **kwargs):
+        calls.append((url, kwargs))
+        return httpx.Response(200, request=httpx.Request("POST", url), json={"access_token": "test-access"})
 
     monkeypatch.setattr(account_email.httpx, "post", fake_post)
-    token = "test-token"
-    account_email.send_link(("https://demo.example.invalid", "test-key", "from@example.invalid"),
-                            destination, purpose, token)
-    [(url, headers, payload, timeout)] = calls
-    assert url == "https://api.resend.com/emails"
-    assert headers["Authorization"] == "Bearer test-key"
-    assert payload["to"] == [destination]
-    assert f"https://demo.example.invalid/#{purpose}={token}" in payload["text"]
-    assert lifetime in payload["text"]
-    assert timeout == 5
+    settings = account_email.GmailSettings(
+        "https://demo.example.invalid", "from@example.invalid", "test-client", "test-secret", "test-refresh",
+    )
+    account_email.send_link(settings, destination, purpose, "test-token")
+    [(token_url, exchange), (send_url, send)] = calls
+    assert token_url == "https://oauth2.googleapis.com/token"
+    assert exchange["data"] == {
+        "client_id": "test-client", "client_secret": "test-secret",
+        "refresh_token": "test-refresh", "grant_type": "refresh_token",
+    }
+    assert send_url == "https://gmail.googleapis.com/gmail/v1/users/me/messages/send"
+    assert send["headers"]["Authorization"] == "Bearer test-access"
+    message = BytesParser(policy=policy.default).parsebytes(base64.urlsafe_b64decode(send["json"]["raw"]))
+    assert message["To"].addresses[0].addr_spec == destination
+    assert message["From"].addresses[0].addr_spec == settings.sender
+    assert f"https://demo.example.invalid/#{purpose}=test-token" in message.get_content()
+    assert lifetime in message.get_content()
+
+
+def test_gmail_does_not_send_when_the_refresh_token_is_rejected(account_email, monkeypatch):
+    urls = []
+
+    def fake_post(url, **_kwargs):
+        urls.append(url)
+        return httpx.Response(400, request=httpx.Request("POST", url), json={"error": "invalid_grant"})
+
+    monkeypatch.setattr(account_email.httpx, "post", fake_post)
+    settings = account_email.GmailSettings("https://demo.example.invalid", "from@example.invalid", "id", "secret", "revoked")
+    with pytest.raises(httpx.HTTPStatusError):
+        account_email.send_link(settings, "recipient@example.invalid", "verify-email", "test-token")
+    assert urls == ["https://oauth2.googleapis.com/token"]
