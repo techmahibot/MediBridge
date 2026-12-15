@@ -111,7 +111,10 @@ export function History({user, save, reports = user.reports, focusedReport}:{use
   }
 
   useEffect(() => {
-    if (focusedReport) document.getElementById("report-" + focusedReport)?.scrollIntoView({ block: "start" });
+    if (!focusedReport) return;
+    const report = document.getElementById("report-" + focusedReport);
+    report?.scrollIntoView({ block: "start" });
+    report?.querySelector("summary")?.focus({ preventScroll: true });
   }, [focusedReport]);
 
   const nameFor = (report: Report) => user.family.find(member => member.id === report.family_id)?.name;

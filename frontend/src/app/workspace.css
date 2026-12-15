@@ -28,7 +28,7 @@ body { background: #f4f8f6; }
 .topInner { display: flex; align-items: center; justify-content: space-between; width: min(1140px, 100% - 64px); margin: auto; min-height: 70px; gap: 12px; }
 .workspaceLocation { font-size: 14px; font-weight: 650; }
 .searchTrigger { padding: 0 12px; gap: 8px; border: 1px solid var(--line); border-radius: 11px; min-height: 40px; background: #f9fbfa; }
-.searchTrigger kbd { margin-left: 12px; border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; color: var(--muted); font: 11px/1.5 inherit; }
+.searchTrigger kbd { margin-left: 12px; border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; color: var(--muted); font-size: 11px; line-height: 1.5; }
 .appMain { width: min(1140px,100% - 64px); text-align: left; margin: 0 auto; padding: 32px 0 40px; }
 .appMain .actions { justify-content: flex-start; }
 .appMain .drop .actions { justify-content: center; }

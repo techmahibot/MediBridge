@@ -21,6 +21,7 @@ export function Workspace({ user, screen, navigate, openReport, signOut, busy, c
   openReport: (id: number) => void; signOut: () => void; busy: boolean; children: ReactNode;
 }) {
   const search = useRef<HTMLDialogElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
   const mobile = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState("");
   const selected = screen === "Upload" ? "Reports" : screen;
@@ -32,7 +33,10 @@ export function Workspace({ user, screen, navigate, openReport, signOut, busy, c
     function shortcut(event: KeyboardEvent) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        if (!search.current?.open && !mobile.current?.open) search.current?.showModal();
+        if (!search.current?.open && !mobile.current?.open) {
+          search.current?.showModal();
+          searchInput.current?.focus();
+        }
       }
     }
     window.addEventListener("keydown", shortcut);
@@ -43,6 +47,7 @@ export function Workspace({ user, screen, navigate, openReport, signOut, busy, c
     search.current?.close();
     mobile.current?.close();
     navigate(destination);
+    requestAnimationFrame(() => document.getElementById("workspace-content")?.focus({ preventScroll: true }));
   }
 
   function report(id: number) {
@@ -75,7 +80,7 @@ export function Workspace({ user, screen, navigate, openReport, signOut, busy, c
         <div className="topInner">
           <button className="brand mobileBrand" onClick={() => go("Overview")} aria-label="MediBridge overview"><Activity aria-hidden="true" />MediBridge</button>
           <span className="workspaceLocation">{screen === "Upload" ? "Reports / Upload" : screen}</span>
-          <button className="searchTrigger" onClick={() => search.current?.showModal()} aria-label="Search MediBridge">
+          <button className="searchTrigger" onClick={() => { search.current?.showModal(); searchInput.current?.focus(); }} aria-label="Search MediBridge">
             <Search size={18} aria-hidden="true" /><span>Search workspace</span><kbd>⌘ / Ctrl K</kbd>
           </button>
           <button className="workspaceAvatar mobileAvatar" aria-label="Profile" onClick={() => go("Profile")}>{user.name.slice(0, 1).toUpperCase()}</button>
@@ -112,7 +117,7 @@ export function Workspace({ user, screen, navigate, openReport, signOut, busy, c
         else if (term && places.length === 1 && !reports.length) go(places[0].name);
       }}>
         <label className="visuallyHidden" htmlFor="workspace-query">Find a report or section</label>
-        <input id="workspace-query" placeholder="Find a report or section" value={query} onChange={event => setQuery(event.target.value)} autoFocus />
+        <input ref={searchInput} id="workspace-query" placeholder="Find a report or section" value={query} onChange={event => setQuery(event.target.value)} autoFocus />
       </form>
       <div className="searchResults">
         {places.length > 0 && <h3>Sections</h3>}

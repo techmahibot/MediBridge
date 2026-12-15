@@ -214,7 +214,7 @@ export default function Home() {
   }
   return <Workspace user={user} screen={screen} navigate={navigate} openReport={openReport} signOut={() => { void save("logout", {}); }} busy={busy}>
         {error && <p role="alert">{error}</p>}
-        {feedback && <div className="appFeedback" role="status">{feedback}<button aria-label="Dismiss message" onClick={() => setFeedback("")}>Dismiss</button></div>}
+        {feedback && <div className="appFeedback" role="status"><span>{feedback}</span><button aria-label="Dismiss message" onClick={() => setFeedback("")}>Dismiss</button></div>}
         <fieldset disabled={busy}>
           {screen === "Overview" && <Dashboard user={user} go={navigate} save={save} openReport={openReport} openSamples={openSamples} />}
           {screen === "Upload" && <ReportUpload family={user.family} today={user.today} save={save} focusSamples={focusSamples} />}
