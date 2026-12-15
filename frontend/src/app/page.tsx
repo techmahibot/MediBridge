@@ -1,13 +1,14 @@
 "use client";
 
-import { Activity, Apple, ChevronRight, Pill, Upload, HeartPulse, ShieldCheck } from "lucide-react";
+import { Activity, Apple, ChevronRight, Pill, HeartPulse, ShieldCheck } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { identify, request, type Account, type Save } from "../views/client";
 import ReportUpload from "../views/ReportUpload";
 import { EmailLinkAction, useEmailLink } from "../views/EmailAccount";
 import { PatientReports } from "../views/Family";
 import { Trends } from "../views/Trends";
-import { History, Compare } from "../views/History";
+import { ReportLibrary } from "../views/ReportLibrary";
+import { Compare } from "../views/History";
 import { Medicines, Food, Profile } from "../views/Wellness";
 
 import { Dashboard } from "../views/Dashboard";
@@ -186,15 +187,17 @@ export default function Home() {
     navigate("Reports");
     setFocusedReport(id);
   }
+  function openSamples() {
+    navigate("Upload");
+    setFocusSamples(true);
+  }
   return <Workspace user={user} screen={screen} navigate={navigate} openReport={openReport} signOut={() => { void save("logout", {}); }} busy={busy}>
         {error && <p role="alert">{error}</p>}
         <fieldset disabled={busy}>
-          {screen === "Overview" && <Dashboard user={user} go={navigate} save={save} openReport={openReport} openSamples={() => {
-            navigate("Upload");
-            setFocusSamples(true);
-          }} />}
+          {screen === "Overview" && <Dashboard user={user} go={navigate} save={save} openReport={openReport} openSamples={openSamples} />}
           {screen === "Upload" && <ReportUpload family={user.family} today={user.today} save={save} focusSamples={focusSamples} />}
-          {screen === "Reports" && <div className="left"><div className="row"><h1>Reports</h1><button className="primary" onClick={() => navigate("Upload")}><Upload />Upload report</button></div><History user={user} save={save} focusedReport={focusedReport} /></div>}
+          {screen === "Reports" && <ReportLibrary key={focusedReport ?? "library"} user={user} save={save}
+            upload={() => navigate("Upload")} openSamples={openSamples} focusedReport={focusedReport} />}
           {screen === "Compare" && <PatientReports user={user} render={reports => <Compare reports={reports} />} />}
           {screen === "Trends" && <PatientReports user={user} render={reports => <Trends reports={reports} />} />}
           {screen === "Medicines" && <Medicines user={user} save={save}/>}

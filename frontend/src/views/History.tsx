@@ -96,7 +96,7 @@ export function ReportReadings({ rows }: { rows: Row[] }) {
 
 type VisitNotes = { questions: string; concerns: string };
 
-export function History({user, save, recent=false, focusedReport}:{user:Account;save:Save;recent?:boolean;focusedReport?:number}) {
+export function History({user, save, reports = user.reports, focusedReport}:{user:Account;save:Save;reports?:Report[];focusedReport?:number}) {
   const [printReport, setPrintReport] = useState<{ report: Report; visit?: VisitNotes } | null>(null);
 
   useEffect(() => {
@@ -116,9 +116,9 @@ export function History({user, save, recent=false, focusedReport}:{user:Account;
 
   const nameFor = (report: Report) => user.family.find(member => member.id === report.family_id)?.name;
 
-  if (!user.reports.length) return <p className="panel">Your saved reports will appear here.</p>;
+  if (!reports.length) return <p className="panel">Your saved reports will appear here.</p>;
   return <>
-    {user.reports.slice(0,recent ? 3 : undefined).map(report =>
+    {reports.map(report =>
     <details key={report.id + "/" + (focusedReport === report.id)} id={"report-" + report.id} className="panel" open={focusedReport === report.id || undefined}>
       <summary>{report.title} · {report.date}{nameFor(report) && " · " + nameFor(report)}</summary>
       <button type="button" onClick={() => printSummary(report)}><Printer size={18} />Print summary</button>
@@ -141,9 +141,9 @@ export function History({user, save, recent=false, focusedReport}:{user:Account;
       <ReportReadings rows={report.rows} />
       <ReportGuide report={report} />
       {report.pages.map(p => <div key={p.page}><h3>Source · Page {p.page}{p.source === "ocr" && " · OCR"}</h3><pre>{p.text || "No readable text on this page."}</pre></div>)}
-      {!recent && <button onClick={() => {
+      <button onClick={() => {
         if (confirm("Delete this report and its measurements?")) save("records/"+report.id, {}, "DELETE");
-      }}><Trash2 size={16}/>Delete report</button>}
+      }}><Trash2 size={16}/>Delete report</button>
     </details>)}
     {printReport && createPortal(
       <section className="printReport">
