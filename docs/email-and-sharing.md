@@ -1,20 +1,33 @@
 # Email verification, password reset and family sharing
 
-## Enable email delivery
+## Connect a Gmail sender
 
-From the Resend dashboard, verify the sending domain and create an API key with sending access. Configure these backend variables locally or as Vercel production environment variables. Keep the API key in the environment or Vercel's secret store.
+1. Enable the Gmail API in a Google Cloud project. Set up **Google Auth Platform** and create a **Desktop app** OAuth client. If the app is in **Testing**, add the sender’s Gmail address as a test user.
+2. Download the Desktop client JSON to a private folder outside this repository. Keep the file on your machine.
+3. From the MediBridge repository, run the connection script with the downloaded file, the Gmail address that should send MediBridge emails, and the staging directory linked to the `medibridge` Vercel project.
 
-| Variable | Value |
+```sh
+python3 scripts/connect-gmail.py \
+  --client /path/to/downloaded-desktop-client.json \
+  --sender sender@gmail.com \
+  --linked-dir /path/to/vercel-linked-staging-directory
+```
+
+The script opens Google’s consent page, checks that the signed-in Google account matches the sender you entered, and sends the OAuth credentials directly to Vercel as production secrets. It requests the Gmail send scope and the account’s basic email identity. It leaves the refresh token out of terminal output and project files. [Google’s desktop OAuth guide](https://developers.google.com/identity/protocols/oauth2/native-app) · [Gmail API scopes](https://developers.google.com/workspace/gmail/api/auth/scopes)
+
+| Production variable | Purpose |
 | --- | --- |
-| `RESEND_API_KEY` | Resend API key with sending access |
-| `MEDIBRIDGE_EMAIL_FROM` | A sender on the verified domain, such as `MediBridge <hello@example.org>` |
-| `MEDIBRIDGE_WEB_ORIGIN` | The exact public origin, such as `https://medibridge-fawn-three.vercel.app`. For local testing use `http://127.0.0.1:3000`. |
+| `GMAIL_OAUTH_CLIENT_ID` | Desktop OAuth client ID |
+| `GMAIL_OAUTH_CLIENT_SECRET` | Desktop OAuth client secret |
+| `GMAIL_OAUTH_REFRESH_TOKEN` | Authorizes the backend to obtain new access tokens |
+| `MEDIBRIDGE_EMAIL_FROM` | The authorized Gmail address |
+| `MEDIBRIDGE_WEB_ORIGIN` | The exact public origin used in email links, currently `https://medibridge-fawn-three.vercel.app` |
 
-Deploy again after changing the production environment. In the hosted app, **Profile → Email verification → Send verification link** sends a link to the signed-in account. Its owner has 24 hours to confirm it. **Forgot password?** can email a 30-minute reset link to a verified address. Requests for unknown or unverified addresses display the same confirmation.
+Redeploy after saving the production variables. The public options endpoint at `/api/v1/auth/options` reports whether email is configured. Test actual delivery separately. **Profile → Email verification → Send verification link** sends a link to the account. **Forgot password?** can email a reset link to a verified address. Requests for unknown or unverified addresses display the same confirmation.
 
-Both links are single-use. The link token is stored as a digest and kept in the URL fragment. A password reset expires existing sessions and invalidates the saved recovery code. Account owners can still use their one-time profile recovery code when email delivery is unavailable.
+Verification links expire after 24 hours and reset links after 30 minutes. Both are single-use. The link token is stored as a digest and kept in the URL fragment. A password reset expires existing sessions and invalidates the saved recovery code. Account owners can use their one-time profile recovery code when email delivery is unavailable.
 
-Check the configured sender and provider delivery logs if mail does not arrive. The application allows another request after 90 seconds. [Resend domain verification](https://resend.com/docs/dashboard/domains/introduction) · [Resend send-email API](https://resend.com/docs/api-reference/emails/send-email)
+External Google OAuth apps in **Testing** receive Gmail refresh tokens that expire after seven days. If the token expires or is revoked, run the connection command again with `--replace`, then redeploy. For a continuing deployment, configure the appropriate Google Auth Platform publishing status for the sender setup. [Google refresh token expiration](https://developers.google.com/identity/protocols/oauth2#expiration)
 
 ## Share a family profile
 
