@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, Apple, ChevronRight, Pill, HeartPulse, ShieldCheck } from "lucide-react";
+import { Activity, Apple, ChevronRight, Eye, EyeOff, Pill, FileChartColumn, ShieldCheck } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { identify, request, type Account, type Save } from "../views/client";
 import ReportUpload from "../views/ReportUpload";
@@ -29,12 +29,14 @@ function Brand() {
 function Auth({ refresh, emailAvailable }: { refresh: () => Promise<void>; emailAvailable: boolean }) {
   const [mode, setMode] = useState<"login" | "signup" | "reset" | "email-reset">("login");
   const [notice, setNotice] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const signup = mode === "signup";
   const reset = mode === "reset";
   const emailReset = mode === "email-reset";
   function changeMode(next: typeof mode) {
     setError("");
     setNotice("");
+    setShowPassword(false);
     setMode(next);
   }
   const [error, setError] = useState("");
@@ -70,13 +72,10 @@ function Auth({ refresh, emailAvailable }: { refresh: () => Promise<void>; email
     <aside>
       <Brand />
       <div className="pitch">
-        <h1>Your health,<br /><em>in one place.</em></h1>
-        <p>Compare lab results, keep track of medicines and explore everyday food choices.</p>
+        <h1>Your reports.<br /><em>Easier to follow.</em></h1>
+        <p>Review lab PDFs, follow readings over time, and track daily medicine check-ins.</p>
         <div className="art" aria-hidden="true">
-          <div className="paper">
-            <HeartPulse size={36} /><b /><b />
-            <div className="bars">{[25,48,34,60,54,75,90].map(n => <i key={n} style={{height:n+"%"}} />)}</div>
-          </div>
+          <div className="paper"><FileChartColumn size={65} strokeWidth={1.4} /></div>
           <span><Pill size={36} /></span><span><Apple size={36} /></span>
         </div>
       </div>
@@ -89,7 +88,15 @@ function Auth({ refresh, emailAvailable }: { refresh: () => Promise<void>; email
         {signup && <label>Full name<input name="name" required maxLength={80} autoComplete="name" placeholder="Your name" /></label>}
         <label>Email address<input name="email" required type="email" autoComplete="email" placeholder="you@example.com" /></label>
         {reset && <label>Recovery code<input name="code" required maxLength={80} autoComplete="off" spellCheck={false} /></label>}
-        {!emailReset && <label>{reset ? "New password" : "Password"}<input name="password" type="password" minLength={8} maxLength={128} required autoComplete={signup || reset ? "new-password" : "current-password"} placeholder="At least 8 characters" /></label>}
+        {!emailReset && <label htmlFor="auth-password">{reset ? "New password" : "Password"}
+          <span className="passwordBox">
+            <input id="auth-password" name="password" type={showPassword ? "text" : "password"} minLength={8} maxLength={128}
+              required autoComplete={signup || reset ? "new-password" : "current-password"} />
+            <button type="button" aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword(!showPassword)}>
+              {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
+            </button>
+          </span>
+        </label>}
         {error && <p role="alert">{error}</p>}
         {notice && <p role="status">{notice}</p>}
         <button className="primary" disabled={busy}>{busy ? "Please wait…" : emailReset ? "Send reset link" : reset ? "Reset password" : signup ? "Create account" : "Sign in"}<ChevronRight /></button>

@@ -144,3 +144,15 @@ body { background: #f4f8f6; }
 .appFeedback { display: flex; align-items: center; gap: 12px; justify-content: space-between; padding: 2px 12px; margin-bottom: 14px; background: #dff3e9; border: 1px solid #c5e5d6; color: #145b46; border-radius: 9px; }
 @media (min-width: 1130px) { .reviewLayout { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: start; } .sourcePanel { position: sticky; top: 90px; } }
 @container (max-width: 560px) { .reviewEditor .fields { grid-template-columns: repeat(2, minmax(0,1fr)); padding-bottom: 12px; border-bottom: 1px solid var(--line); } }
+.auth aside { background: radial-gradient(ellipse at 78% 75%, #1d6654, transparent 65%), #103f35; }
+.authBox { background: #f4f8f6; }
+.authBox form { background: #fff; border: 1px solid var(--line); padding: clamp(18px, 4vw, 36px); border-radius: 21px; width: min(100%, 440px); box-shadow: 0 12px 45px #173d3210; }
+.authBox h2 { margin-bottom: 4px; }
+.auth .paper { display: grid; place-items: center; height: 176px; background: #ecfcf4; box-shadow: -15px 13px #8bdbbf, 0 20px 36px #072e3055; }
+.passwordBox { position: relative; display: block; }
+.passwordBox input:not([type="checkbox"]) { padding-right: 52px; }
+.passwordBox button { position: absolute; top: 10px; right: 4px; width: 44px; justify-content: center; }
+@media (max-width: 850px) {
+  .authBox { padding: 22px 16px 32px; }
+  .authBox form { gap: 14px; }
+}
