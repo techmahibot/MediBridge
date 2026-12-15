@@ -17,7 +17,8 @@ from urllib.request import Request, urlopen
 AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 USERINFO_URL = "https://openidconnect.googleapis.com/v1/userinfo"
-SCOPES = "openid email https://www.googleapis.com/auth/gmail.send"
+GMAIL_SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send"
+SCOPES = f"openid email {GMAIL_SEND_SCOPE}"
 
 
 def google_json(url, data=None, headers=None):
@@ -43,12 +44,20 @@ def authorize(client, sender, print_consent_url):
             if url.path != "/callback" or not secrets.compare_digest(state, returned):
                 self.send_error(400, "Invalid authorization response.")
                 return
-            callback["code"] = fields.get("code", [""])[0]
+            code = fields.get("code", [""])[0]
+            granted_scopes = fields.get("scope", [""])[0].split()
+            if not code:
+                callback["error"] = "Google authorization was declined."
+            elif GMAIL_SEND_SCOPE not in granted_scopes:
+                callback["error"] = "Select 'Send email on your behalf' on Google's consent screen and retry."
+            else:
+                callback["code"] = code
             self.send_response(200)
             self.send_header("Content-Type", "text/plain; charset=utf-8")
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
-            self.wfile.write(b"Return to Terminal to finish connecting MediBridge.")
+            message = callback.get("error", "Google approved Gmail sending. Return to MediBridge setup.")
+            self.wfile.write(message.encode())
 
     with HTTPServer(("127.0.0.1", 0), Handler) as server:
         server.timeout = 1
@@ -65,12 +74,14 @@ def authorize(client, sender, print_consent_url):
         while not callback and time.monotonic() < deadline:
             server.handle_request()
 
-    if not callback.get("code"):
-        raise ValueError("Authorization was declined or did not complete.")
+    if "code" not in callback:
+        raise ValueError(callback.get("error", "Google authorization did not complete before the window expired."))
     token = google_json(TOKEN_URL, dict(
         client_id=client["client_id"], client_secret=client["client_secret"],
         code=callback["code"], code_verifier=verifier, grant_type="authorization_code", redirect_uri=redirect,
     ))
+    if GMAIL_SEND_SCOPE not in token.get("scope", "").split():
+        raise ValueError("Google did not grant the Gmail send permission.")
     if not token.get("refresh_token"):
         raise ValueError("Google did not issue a refresh token.")
     address = google_json(USERINFO_URL, headers={"Authorization": "Bearer " + token["access_token"]})
