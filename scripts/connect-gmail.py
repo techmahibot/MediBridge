@@ -26,7 +26,7 @@ def google_json(url, data=None, headers=None):
         return json.load(response)
 
 
-def authorize(client, sender):
+def authorize(client, sender, print_consent_url):
     state = secrets.token_urlsafe(32)
     verifier = secrets.token_urlsafe(48)
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
@@ -58,10 +58,10 @@ def authorize(client, sender):
                                prompt="consent", login_hint=sender, state=state,
                                code_challenge=challenge, code_challenge_method="S256"))
         url = AUTH_URL + "?" + query
-        if not webbrowser.open(url):
+        if print_consent_url or not webbrowser.open(url):
             print("Open this Google authorization URL in your browser:\n" + url, flush=True)
-        print("Waiting for Google authorization in your browser (up to 3 minutes).", flush=True)
-        deadline = time.monotonic() + 180
+        print("Waiting for Google authorization in your browser (up to 10 minutes).", flush=True)
+        deadline = time.monotonic() + 600
         while not callback and time.monotonic() < deadline:
             server.handle_request()
 
@@ -97,6 +97,7 @@ def main():
     parser.add_argument("--sender", required=True, help="The Gmail address you're authorizing.")
     parser.add_argument("--linked-dir", type=Path, required=True, help="Directory linked to the existing medibridge Vercel project.")
     parser.add_argument("--replace", action="store_true", help="Replace existing Gmail configuration in Vercel.")
+    parser.add_argument("--print-consent-url", action="store_true", help="Print the Google consent URL instead of opening the default browser.")
     args = parser.parse_args()
     try:
         link = json.loads((args.linked_dir / ".vercel/project.json").read_text())
@@ -105,7 +106,7 @@ def main():
         client = json.loads(args.client.read_text()).get("installed")
         if not client or not client.get("client_id") or not client.get("client_secret"):
             raise ValueError("Choose a Desktop app OAuth client JSON from Google Cloud.")
-        refresh_token = authorize(client, args.sender)
+        refresh_token = authorize(client, args.sender, args.print_consent_url)
         set_production_variables(args.linked_dir, {
             "GMAIL_OAUTH_CLIENT_ID": client["client_id"],
             "GMAIL_OAUTH_CLIENT_SECRET": client["client_secret"],
