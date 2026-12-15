@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, Apple, ChartNoAxesCombined, ChevronRight, Pill, Upload, HeartPulse, ShieldCheck } from "lucide-react";
+import { Activity, Apple, ChevronRight, Pill, Upload, HeartPulse, ShieldCheck } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { identify, request, type Account, type Save } from "../views/client";
 import ReportUpload from "../views/ReportUpload";
@@ -10,6 +10,7 @@ import { Trends } from "../views/Trends";
 import { History, Compare } from "../views/History";
 import { Medicines, Food, Profile } from "../views/Wellness";
 
+import { Dashboard } from "../views/Dashboard";
 import { Workspace, type Screen } from "../views/Workspace";
 
 const tabId = crypto.randomUUID();
@@ -111,12 +112,14 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const [screen, setScreen] = useState<Screen>("Overview");
   const [focusedReport, setFocusedReport] = useState<number>();
+  const [focusSamples, setFocusSamples] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
   function navigate(name: Screen) {
     setScreen(name);
     setFocusedReport(undefined);
+    setFocusSamples(false);
     setError("");
     window.scrollTo(0, 0);
   }
@@ -179,29 +182,18 @@ export default function Home() {
   if (link) return <EmailLinkAction key={link.token} link={link} close={closeLink} onReset={() => { clear(); syncTabs(); }} />;
   if (loading) return <main>Opening MediBridge…</main>;
   if (!user) return <Auth refresh={refresh} emailAvailable={emailAvailable} />;
-  const taken = user.medicines.filter(m => m.days.includes(user.today)).length;
-  return <Workspace user={user} screen={screen} navigate={navigate} openReport={id => {
-      navigate("Reports");
-      setFocusedReport(id);
-    }} signOut={() => { void save("logout", {}); }} busy={busy}>
+  function openReport(id: number) {
+    navigate("Reports");
+    setFocusedReport(id);
+  }
+  return <Workspace user={user} screen={screen} navigate={navigate} openReport={openReport} signOut={() => { void save("logout", {}); }} busy={busy}>
         {error && <p role="alert">{error}</p>}
         <fieldset disabled={busy}>
-          {screen === "Overview" && <div className="left">
-            <p className="eyebrow">{new Date(user.today+"T12:00:00").toLocaleDateString("en-IN", { weekday:"long", day:"numeric", month:"long" })}</p>
-            <h1>Hello, {user.name.split(" ")[0]}</h1>
-            <div className="hero">
-              <div><h2>Lab reports</h2><p>{user.reports.length ? user.reports.length + " saved · Latest from " + user.reports[0].date : "Upload your first report to start a history."}</p></div>
-              <button className="primary" onClick={() => navigate("Upload")}><Upload />Upload report</button>
-            </div>
-            <div className="shortcuts">
-              <button onClick={() => navigate("Medicines")}><Pill/><strong>Today’s medicines</strong>{taken} of {user.medicines.length} logged</button>
-              <button onClick={() => navigate("Compare")}><ChartNoAxesCombined/><strong>Compare reports</strong>Review changes by date</button>
-              <button onClick={() => navigate("Food assistant")}><Apple/><strong>Food assistant</strong>Ask about everyday meals</button>
-            </div>
-            <h2>Recent reports</h2>
-            <History user={user} save={save} recent />
-          </div>}
-          {screen === "Upload" && <ReportUpload family={user.family} today={user.today} save={save} />}
+          {screen === "Overview" && <Dashboard user={user} go={navigate} save={save} openReport={openReport} openSamples={() => {
+            navigate("Upload");
+            setFocusSamples(true);
+          }} />}
+          {screen === "Upload" && <ReportUpload family={user.family} today={user.today} save={save} focusSamples={focusSamples} />}
           {screen === "Reports" && <div className="left"><div className="row"><h1>Reports</h1><button className="primary" onClick={() => navigate("Upload")}><Upload />Upload report</button></div><History user={user} save={save} focusedReport={focusedReport} /></div>}
           {screen === "Compare" && <PatientReports user={user} render={reports => <Compare reports={reports} />} />}
           {screen === "Trends" && <PatientReports user={user} render={reports => <Trends reports={reports} />} />}

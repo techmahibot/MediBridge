@@ -24,9 +24,10 @@ function validateFile(file: File) {
   return "";
 }
 
-export default function ReportUpload({today, save, family}: {today:string; save:Save; family:FamilyMember[]}) {
+export default function ReportUpload({today, save, family, focusSamples = false}: {today:string; save:Save; family:FamilyMember[]; focusSamples?: boolean}) {
   const [rows,setRows] = useState<Row[]>([]);
   const picker = useRef<HTMLInputElement>(null);
+  const sampleList = useRef<HTMLElement>(null);
   const [rotation, setRotation] = useState("0");
   const [acknowledged, setAcknowledged] = useState(false);
   const [file, setFile] = useState<File | null>(null);
@@ -40,6 +41,12 @@ export default function ReportUpload({today, save, family}: {today:string; save:
   useEffect(() => {
     if (original) return () => URL.revokeObjectURL(original);
   }, [original]);
+
+  useEffect(() => {
+    if (!focusSamples) return;
+    sampleList.current?.focus({ preventScroll: true });
+    sampleList.current?.scrollIntoView({ block: "start" });
+  }, [focusSamples]);
 
   function reset() {
     setOriginal("");
@@ -170,7 +177,7 @@ export default function ReportUpload({today, save, family}: {today:string; save:
       </section>
       {error && <p role="alert">{error}</p>}
       <p className="privacy"><ShieldCheck size={17} /> Use fictional reports only.</p>
-      <section className="samples">
+      <section className="samples" ref={sampleList} tabIndex={-1} aria-label="Sample reports">
         <h2>Try a sample report</h2>
         <p>Opening a sample sends its fictional PDF for text extraction.</p>
         <div className="cards">
