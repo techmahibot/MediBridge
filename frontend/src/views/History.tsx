@@ -96,7 +96,7 @@ export function ReportReadings({ rows }: { rows: Row[] }) {
 
 type VisitNotes = { questions: string; concerns: string };
 
-export function History({user, save, recent=false}:{user:Account;save:Save;recent?:boolean}) {
+export function History({user, save, recent=false, focusedReport}:{user:Account;save:Save;recent?:boolean;focusedReport?:number}) {
   const [printReport, setPrintReport] = useState<{ report: Report; visit?: VisitNotes } | null>(null);
 
   useEffect(() => {
@@ -110,12 +110,16 @@ export function History({user, save, recent=false}:{user:Account;save:Save;recen
     window.print();
   }
 
+  useEffect(() => {
+    if (focusedReport) document.getElementById("report-" + focusedReport)?.scrollIntoView({ block: "start" });
+  }, [focusedReport]);
+
   const nameFor = (report: Report) => user.family.find(member => member.id === report.family_id)?.name;
 
   if (!user.reports.length) return <p className="panel">Your saved reports will appear here.</p>;
   return <>
     {user.reports.slice(0,recent ? 3 : undefined).map(report =>
-    <details key={report.id} className="panel">
+    <details key={report.id + "/" + (focusedReport === report.id)} id={"report-" + report.id} className="panel" open={focusedReport === report.id || undefined}>
       <summary>{report.title} · {report.date}{nameFor(report) && " · " + nameFor(report)}</summary>
       <button type="button" onClick={() => printSummary(report)}><Printer size={18} />Print summary</button>
       <details className="visitNotes">

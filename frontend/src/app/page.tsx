@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, Apple, ChartNoAxesCombined, ChartLine, ChevronRight, FileText, House, LogOut, Pill, UserRound, Upload, HeartPulse, ShieldCheck } from "lucide-react";
+import { Activity, Apple, ChartNoAxesCombined, ChevronRight, Pill, Upload, HeartPulse, ShieldCheck } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { identify, request, type Account, type Save } from "../views/client";
 import ReportUpload from "../views/ReportUpload";
@@ -10,11 +10,7 @@ import { Trends } from "../views/Trends";
 import { History, Compare } from "../views/History";
 import { Medicines, Food, Profile } from "../views/Wellness";
 
-const sections = [
-  { name: "Overview", icon: House }, { name: "Reports", icon: FileText },
-  { name: "Compare", icon: ChartNoAxesCombined }, { name: "Trends", icon: ChartLine }, { name: "Medicines", icon: Pill },
-  { name: "Food assistant", icon: Apple }, { name: "Profile", icon: UserRound },
-];
+import { Workspace, type Screen } from "../views/Workspace";
 
 const tabId = crypto.randomUUID();
 
@@ -113,12 +109,14 @@ export default function Home() {
   const [emailAvailable, setEmailAvailable] = useState(false);
   const [user, setUser] = useState<Account | null>(null);
   const [loading, setLoading] = useState(true);
-  const [screen, setScreen] = useState("Overview");
+  const [screen, setScreen] = useState<Screen>("Overview");
+  const [focusedReport, setFocusedReport] = useState<number>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  function navigate(name: string) {
+  function navigate(name: Screen) {
     setScreen(name);
+    setFocusedReport(undefined);
     setError("");
     window.scrollTo(0, 0);
   }
@@ -182,17 +180,10 @@ export default function Home() {
   if (loading) return <main>Opening MediBridge…</main>;
   if (!user) return <Auth refresh={refresh} emailAvailable={emailAvailable} />;
   const taken = user.medicines.filter(m => m.days.includes(user.today)).length;
-  return <>
-    <header><div className="bar">
-      <Brand />
-      <button className="avatar" onClick={() => navigate("Profile")}>{user.name.slice(0,1).toUpperCase()}</button>
-      <button onClick={() => save("logout", {})} disabled={busy}><LogOut size={18}/>Sign out</button>
-    </div></header>
-    <div className="workspace">
-      <nav>{sections.map(({name,icon:Icon}) =>
-        <button key={name} aria-current={screen === name ? "page" : undefined} onClick={() => navigate(name)}><Icon size={20}/>{name}</button>
-      )}</nav>
-      <main className="workspaceMain">
+  return <Workspace user={user} screen={screen} navigate={navigate} openReport={id => {
+      navigate("Reports");
+      setFocusedReport(id);
+    }} signOut={() => { void save("logout", {}); }} busy={busy}>
         {error && <p role="alert">{error}</p>}
         <fieldset disabled={busy}>
           {screen === "Overview" && <div className="left">
@@ -211,7 +202,7 @@ export default function Home() {
             <History user={user} save={save} recent />
           </div>}
           {screen === "Upload" && <ReportUpload family={user.family} today={user.today} save={save} />}
-          {screen === "Reports" && <div className="left"><div className="row"><h1>Reports</h1><button className="primary" onClick={() => navigate("Upload")}><Upload />Upload report</button></div><History user={user} save={save}/></div>}
+          {screen === "Reports" && <div className="left"><div className="row"><h1>Reports</h1><button className="primary" onClick={() => navigate("Upload")}><Upload />Upload report</button></div><History user={user} save={save} focusedReport={focusedReport} /></div>}
           {screen === "Compare" && <PatientReports user={user} render={reports => <Compare reports={reports} />} />}
           {screen === "Trends" && <PatientReports user={user} render={reports => <Trends reports={reports} />} />}
           {screen === "Medicines" && <Medicines user={user} save={save}/>}
@@ -219,7 +210,5 @@ export default function Home() {
           {screen === "Profile" && <Profile user={user} save={save} emailAvailable={emailAvailable} />}
         </fieldset>
         <footer>Demo · Use fictional information only. For education and tracking, not diagnosis or treatment.</footer>
-      </main>
-    </div>
-  </>;
+  </Workspace>;
 }

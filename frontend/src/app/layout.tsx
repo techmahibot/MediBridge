@@ -1,6 +1,7 @@
 import "@fontsource-variable/inter/index.css";
 import "./globals.css";
 import "./account.css";
+import "./workspace.css";
 import type { ReactNode } from "react";
 
 export const metadata = { title: "MediBridge | Personal health dashboard" };

@@ -1,0 +1,61 @@
+:root {
+  --ink: #132f30;
+  --muted: #526866;
+  --teal: #087563;
+  --line: #dce7e4;
+}
+body { background: #f4f8f6; }
+.appShell { display: grid; min-height: 100dvh; grid-template-columns: 232px minmax(0, 1fr); }
+.appSidebar { display: flex; flex-direction: column; align-self: start; position: sticky; top: 0; height: 100dvh; overflow-y: auto; gap: 24px; padding: 23px 14px 18px; background: #fff; border-right: 1px solid var(--line); }
+.appBrand { padding: 0 8px; color: var(--ink); }
+.appBrand svg { background: #0c6756; }
+.sidebarUpload { justify-content: center; margin: 0 3px; }
+.desktopNav { display: flex; flex-direction: column; margin: 0; gap: 5px; }
+.desktopNav button { width: 100%; padding: 10px 12px; text-align: left; justify-content: flex-start; flex-direction: row; font-size: 14px; }
+.desktopNav button[aria-current], .mobileNav button[aria-current], .mobileSheet button[aria-current] { color: #075a4b; background: #e6f4ed; }
+.navChevron { margin-left: auto; }
+.sidebarAccount { display: flex; align-items: center; gap: 4px; margin-top: auto; padding-top: 15px; border-top: 1px solid var(--line); }
+.accountLink { min-width: 0; flex: 1; text-align: left; }
+.accountLink > span:last-child { min-width: 0; }
+.accountLink b, .accountLink small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.accountLink b { color: var(--ink); }
+.accountLink small { font-size: 11px; }
+.workspaceAvatar { width: 36px; min-height: 36px; border-radius: 50%; background: #def3e9; color: #155745; display: grid; place-items: center; font-weight: 700; flex: none; }
+.iconButton { display: grid; place-items: center; width: 44px; border-radius: 10px; }
+.iconButton:hover { background: #e9f3ee; }
+.appContent { min-width: 0; }
+.appTopbar { position: sticky; top: 0; z-index: 3; }
+.topInner { display: flex; align-items: center; justify-content: space-between; width: min(1140px, 100% - 64px); margin: auto; min-height: 70px; gap: 12px; }
+.workspaceLocation { font-size: 14px; font-weight: 650; }
+.searchTrigger { padding: 0 12px; gap: 8px; border: 1px solid var(--line); border-radius: 11px; min-height: 40px; background: #f9fbfa; }
+.searchTrigger kbd { margin-left: 12px; border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; color: var(--muted); font: 11px/1.5 inherit; }
+.appMain { width: min(1140px,100% - 64px); text-align: left; margin: 0 auto; padding: 32px 0 40px; }
+.appMain .actions { justify-content: flex-start; }
+.appMain .drop .actions { justify-content: center; }
+.appMain h1 { font-size: clamp(29px,4vw,46px); }
+.appMain details[id^="report-"] { scroll-margin-top: 90px; }
+.mobileNav, .mobileBrand, .mobileAvatar { display: none; }
+.workspaceDialog { width: min(490px, 100% - 32px); padding: 20px; max-height: 80dvh; }
+.dialogHead { display: flex; align-items: center; justify-content: space-between; margin: -6px 0 12px; }
+.searchDialog input { width: 100%; font: inherit; padding: 12px; border: 1px solid var(--line); border-radius: 9px; }
+.searchResults { padding-top: 12px; display: grid; gap: 3px; }
+.searchResults h3 { color: var(--muted); font-size: 13px; margin: 10px 0 0; }
+.searchResults button, .mobileSheet > button { width: 100%; min-height: 46px; padding: 8px; border-radius: 8px; text-align: left; }
+.searchResults button:hover, .mobileSheet > button:hover { background: #e8f3ed; }
+.searchResults button > svg:last-child, .mobileSheet > button > svg:last-child:not(:first-child) { margin-left: auto; }
+.searchResults small { display: block; }
+.visuallyHidden, .skipLink:not(:focus) { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skipLink:focus { position: fixed; z-index: 12; top: 12px; left: 12px; background: white; padding: 10px; }
+@media (max-width: 850px) {
+  .appShell { display: block; }
+  .appSidebar, .workspaceLocation { display: none; }
+  .mobileBrand { display: flex; color: var(--ink); }
+  .mobileAvatar { display: grid; }
+  .topInner { width: calc(100% - 32px); min-height: 62px; }
+  .searchTrigger { min-width: 44px; justify-content: center; padding: 0; }
+  .searchTrigger span, .searchTrigger kbd { display: none; }
+  .appMain { width: calc(100% - 32px); padding: 24px 0 calc(95px + env(safe-area-inset-bottom)); }
+  .mobileNav { display: grid; grid-template-columns: repeat(4, 1fr); position: fixed; bottom: 0; z-index: 4; width: 100%; margin: 0; padding: 5px 10px calc(5px + env(safe-area-inset-bottom)); background: white; border-top: 1px solid var(--line); }
+  .mobileNav button { flex-direction: column; gap: 4px; padding: 7px 2px; min-height: 48px; font-size: 11px; }
+  .mobileSheet { margin-bottom: max(12px, env(safe-area-inset-bottom)); }
+}
