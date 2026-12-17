@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, Apple, ChevronRight, Eye, EyeOff, Pill, FileChartColumn, ShieldCheck } from "lucide-react";
+import { Activity, Eye, EyeOff } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { identify, request, type Account, type Save } from "../views/client";
 import ReportUpload from "../views/ReportUpload";
@@ -69,22 +69,16 @@ function Auth({ refresh, emailAvailable }: { refresh: () => Promise<void>; email
   }
 
   return <div className="auth">
-    <aside>
+    <div className="authContext">
       <Brand />
-      <div className="pitch">
-        <h1>Your reports.<br /><em>Easier to follow.</em></h1>
-        <p>Review lab PDFs, follow readings over time, and track daily medicine check-ins.</p>
-        <div className="art" aria-hidden="true">
-          <div className="paper"><FileChartColumn size={65} strokeWidth={1.4} /></div>
-          <span><Pill size={36} /></span><span><Apple size={36} /></span>
-        </div>
-      </div>
-      <small><ShieldCheck size={18}/> Prototype · Use fictional details only</small>
-    </aside>
-    <div className="authBox">
+      <p>Keep lab reports and medicine check-ins in one place.</p>
+      <small>This is a prototype. Use fictional details only.</small>
+    </div>
+    <main className="authBox">
       <form key={mode} className="stack" onSubmit={submit}>
-        <h2>{reset || emailReset ? "Reset your password" : signup ? "Create your account" : "Welcome back"}</h2>
-        <p>{emailReset ? "Enter your verified email address." : reset ? "Use the recovery code you saved from your profile." : signup ? "Set up your personal health dashboard." : "Sign in to your MediBridge account."}</p>
+        <h1>{reset || emailReset ? "Reset your password" : signup ? "Create an account" : "Sign in"}</h1>
+        {emailReset && <p>Enter your verified email address to request a reset link.</p>}
+        {reset && <p>Enter the recovery code you saved from your profile.</p>}
         {signup && <label>Full name<input name="name" required maxLength={80} autoComplete="name" placeholder="Your name" /></label>}
         <label>Email address<input name="email" required type="email" autoComplete="email" placeholder="you@example.com" /></label>
         {reset && <label>Recovery code<input name="code" required maxLength={80} autoComplete="off" spellCheck={false} /></label>}
@@ -99,7 +93,7 @@ function Auth({ refresh, emailAvailable }: { refresh: () => Promise<void>; email
         </label>}
         {error && <p role="alert">{error}</p>}
         {notice && <p role="status">{notice}</p>}
-        <button className="primary" disabled={busy}>{busy ? "Please wait…" : emailReset ? "Send reset link" : reset ? "Reset password" : signup ? "Create account" : "Sign in"}<ChevronRight /></button>
+        <button className="primary" disabled={busy}>{busy ? "Please wait…" : emailReset ? "Send reset link" : reset ? "Reset password" : signup ? "Create account" : "Sign in"}</button>
         <div className="switch authLinks">
           <button disabled={busy} type="button" onClick={() => changeMode(mode === "login" ? "signup" : "login")}>
             {mode === "login" ? "Sign up" : "Back to sign in"}
@@ -109,7 +103,7 @@ function Auth({ refresh, emailAvailable }: { refresh: () => Promise<void>; email
           {reset && emailAvailable && <button disabled={busy} type="button" onClick={() => changeMode("email-reset")}>Use email link</button>}
         </div>
       </form>
-    </div>
+    </main>
   </div>;
 }
 

@@ -55,7 +55,7 @@ flowchart LR
 | **Idempotent daily check-ins** | A database constraint allows one check-in per medicine and date. Repeated taps cannot inflate the streak. Check-ins use India time. |
 | **Same-origin deployment** | Next.js and FastAPI share one Vercel URL. After a Git-triggered build returned a 404, I added a deployment guard and a smoke script that checks the homepage, API, sample PDF, and signed-out dashboard response. |
 
-**Food assistant.** Local Ollama maps everyday food questions to a fixed set of suggestions. The hosted demo serves saved guidance. [WHO healthy diet guidance](https://www.who.int/news-room/fact-sheets/detail/healthy-diet)
+**Food assistant.** MediBridge uses Google Gemini for general food questions when `GEMINI_API_KEY` is set. It serves a saved response when Gemini is unavailable. [WHO healthy diet guidance](https://www.who.int/news-room/fact-sheets/detail/healthy-diet)
 
 ## Verification and scope
 
@@ -89,9 +89,11 @@ npm run dev -- --hostname 127.0.0.1
 
 [Open the app locally](http://127.0.0.1:3000) · [Open FastAPI docs](http://127.0.0.1:8000/docs)
 
+On Windows, use `.venv\Scripts\python.exe` in place of `.venv/bin/python` and run `.venv\Scripts\python.exe -m pip install tzdata` to provide the time zone database.
+
 Run `.venv/bin/python -m pytest -q` from `backend`. Run `npm run lint` and `npm run build` from `frontend`.
 
-The online wellness assistant uses Google Gemini when `GEMINI_API_KEY` is configured. It uses a saved general-food answer when the service is unavailable. It uses a saved general-food answer when the service is unavailable. The English OCR model ships with the backend. [Tesseract model source](https://github.com/tesseract-ocr/tessdata_fast/tree/4.1.0) · [Model license](backend/app/tessdata/LICENSE) · [Mobile medicine tracker screenshot](docs/screenshots/medicine-streak.png)
+The English OCR model ships with the backend. [Tesseract model source](https://github.com/tesseract-ocr/tessdata_fast/tree/4.1.0) · [Model license](backend/app/tessdata/LICENSE) · [Mobile medicine tracker screenshot](docs/screenshots/medicine-streak.png)
 
 <details>
 <summary>Vercel deployment and storage</summary>

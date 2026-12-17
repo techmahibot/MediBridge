@@ -40,7 +40,7 @@ export function Review({ rows, title, today, save, pages, family }: Omit<Report,
     save("reports", { title:data.get("title"), collected:data.get("date"), pages, rows:values, confirmed, family_id:Number(data.get("family")) || null });
   }}>
     <h2>Review before saving</h2>
-    <p>Check each row against the source text below. Only save your own results. Labels update as you edit. Leave unknown ranges blank.</p>
+    <p>Check each reading against the original PDF. Leave the range blank if the lab didn’t print one.</p>
     <div className="pair">
       <label>Report name<input required name="title" defaultValue={title} maxLength={150}/></label>
       <label>Report date<input required name="date" type="date" max={today}/></label>
@@ -59,7 +59,7 @@ export function Review({ rows, title, today, save, pages, family }: Omit<Report,
               .filter(item => item.status === "above" || item.status === "below")
               .map(({row, status}, index) => <li key={row.name + row.page + index}>
               <strong>{row.name}: {row.value} {row.unit}</strong>
-              <small>{status === "below" ? "Below" : "Above"} reported range · {row.reference || "Range unavailable"} · Page {row.page}</small>
+              <small>{status === "below" ? "Below" : "Above"} reported range ({row.reference || "unavailable"}), page {row.page}</small>
             </li>)}</ul>
           </section>}
           {grouped.unknown.length > 0 && <section className="overviewGroup">
@@ -76,7 +76,9 @@ export function Review({ rows, title, today, save, pages, family }: Omit<Report,
             </li>)}</ul>
           </section>}
         </>;
-      })() : <p>Checking the results against the ranges printed by the lab…</p>}
+      })() : preview?.rows === values
+        ? <p>Range check unavailable. Check the ranges in the original PDF before saving.</p>
+        : <p>Checking the results against the ranges printed by the lab…</p>}
     </section>}
     {family.length > 0 && <label>Report belongs to<select name="family">
       <option value="">Me</option>
