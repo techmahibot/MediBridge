@@ -18,8 +18,9 @@ ANSWERS = {
 def answer(question):
     if re.search(r"\b(diabet\w*|kidney|pregnan\w*|allerg\w*|diagnos\w*|medicine|medication|dose|supplement\w*|disease|prescri\w*|anaemia|anemia|lab|blood|report|treatment|cure|hypertension)\b|[0-9]", question, re.I):
         return {"text": ANSWERS["clinical"], "localAI": False, "clinical": True}
-    api_key = os.getenv("OPENAI_API_KEY")
-    model = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+    gateway_url = os.getenv("NEON_AI_GATEWAY_BASE_URL", "").rstrip("/")
+    gateway_token = os.getenv("NEON_AI_GATEWAY_TOKEN")
+    model = os.getenv("AI_MODEL", "gpt-oss-20b")
     prompt = (
         "You are MediBridge's food and wellness assistant. Answer in 2 or 3 short sentences "
         "with practical, general food ideas. Do not diagnose or give individualized medical advice, "
@@ -28,12 +29,12 @@ def answer(question):
         "tell the user to consult a clinician or dietitian. You do not have access to the user's reports."
     )
     try:
-        if not api_key:
-            raise httpx.HTTPError("OpenAI API key is not configured")
+        if not gateway_url or not gateway_token:
+            raise httpx.HTTPError("Hosted AI gateway is not configured")
         response = httpx.post(
-            "https://api.openai.com/v1/chat/completions",
+            f"{gateway_url}/v1/chat/completions",
             timeout=20,
-            headers={"Authorization": f"Bearer {api_key}"},
+            headers={"Authorization": f"Bearer {gateway_token}"},
             json={"model": model, "temperature": 0.4, "max_tokens": 120,
                   "messages": [{"role": "system", "content": prompt},
                                {"role": "user", "content": question}]},
