@@ -4,8 +4,8 @@ import {
   FileText, FolderOpen, HeartPulse, ScanLine, LoaderCircle, PencilLine, ShieldCheck, Upload, X,
 } from "lucide-react";
 
-import { Review } from "./History";
-import { request, type FamilyMember, type Row, type Page as ReportPage, type Save } from "./client";
+import { ReportReadings, Review } from "./History";
+import { request, type FamilyMember, type Row, type RangeStatus, type Page as ReportPage, type Save } from "./client";
 
 const samples = [
   { name: "05-lipid-table.pdf", title: "Lipid panel table", description: "Labelled PDF columns", icon: ClipboardList },
@@ -38,6 +38,7 @@ export default function ReportUpload({today, save, family, focusSamples = false}
   const [dragging, setDragging] = useState(false);
   const [original, setOriginal] = useState("");
   const [copyStatus, setCopyStatus] = useState("Copy text");
+  const [activeTab, setActiveTab] = useState<"summary" | "readings" | "source">("summary");
 
   useEffect(() => {
     if (original) return () => URL.revokeObjectURL(original);
@@ -88,7 +89,14 @@ export default function ReportUpload({today, save, family, focusSamples = false}
       body.append("acknowledged", "true");
       if (typeof source !== "string") body.append("rotation", rotation);
       const result = await request<{pages:ReportPage[];rows:Row[]}>("reports/upload", body);
-      setRows(result.rows);
+      let checkedRows = result.rows;
+      try {
+        const statuses = await request<RangeStatus[]>("reports/range-check", result.rows);
+        checkedRows = result.rows.map((row, index) => ({...row, status: statuses[index] ?? "unknown"}));
+      } catch {
+        checkedRows = result.rows.map(row => ({...row, status: "unknown"}));
+      }
+      setRows(checkedRows);
       setOriginal(URL.createObjectURL(pdf));
       setPages(result.pages);
       window.scrollTo(0, 0);
@@ -117,30 +125,36 @@ export default function ReportUpload({today, save, family, focusSamples = false}
         <FileText /><span>{file?.name} · {pages.length} {pages.length === 1 ? "page" : "pages"}</span>
         <button onClick={copyText}>{copyStatus === "Copied" ? <Check /> : <Copy />} {copyStatus}</button>
       </div>
-      <div className="reviewJump">
-        <a href="#report-readings">Edit readings</a>
-        <a href="#report-source">Source text</a>
-        {original && <a href={original} target="_blank" rel="noreferrer">Open original PDF</a>}
+      {original && <p className="reviewJump"><a href={original} target="_blank" rel="noreferrer">Open original PDF</a></p>}
+      <div className="reportTabs" role="tablist" aria-label="Report details">
+        {([["summary","Summary"],["readings","Review readings"],["source","Extracted text"]] as const).map(([tab,label]) =>
+          <button key={tab} role="tab" id={"report-tab-"+tab} aria-selected={activeTab===tab}
+            aria-controls={"report-panel-"+tab} tabIndex={activeTab===tab?0:-1}
+            className={activeTab===tab?"active":""} onClick={()=>setActiveTab(tab)}>{label}</button>)}
       </div>
-      {pages.some(page => page.source === "ocr") && (
-        <p className="reviewCallout">Some text was read from a scan. Check the values, decimals, units and ranges against the original PDF.</p>
-      )}
-      {pages.some(page => page.source === "unreadable") && (
-        <p className="reviewCallout">Some pages had no readable text. Open the original PDF to review them.</p>
-      )}
-      <div className="reviewLayout">
-        <div className="reviewEditor" id="report-readings">
-          <Review family={family} today={today} save={save} rows={rows} pages={pages} title={file?.name ?? "Report"} />
+      <section id="report-panel-summary" role="tabpanel" aria-labelledby="report-tab-summary" hidden={activeTab!=="summary"} className="reportSummaryPanel">
+        <h2>At a glance</h2>
+        <p>Results are compared with the ranges printed on the report. An out-of-range result does not by itself show how urgent a concern is.</p>
+        <div className="summaryCounts">
+          <div className="countCard attention"><strong>{rows.filter(row=>row.status==="above"||row.status==="below").length}</strong><span>Outside range</span></div>
+          <div className="countCard check"><strong>{rows.filter(row=>!row.status||row.status==="unknown").length}</strong><span>Needs checking</span></div>
+          <div className="countCard good"><strong>{rows.filter(row=>row.status==="within").length}</strong><span>Within range</span></div>
         </div>
-        <aside className="sourcePanel" id="report-source" aria-labelledby="source-heading">
-          <h2 id="source-heading">Source text</h2>
-          {pages.length > 1 && <label>Source page<select value={current.page} onChange={event => setSourcePage(Number(event.target.value))}>
-            {pages.map(page => <option key={page.page} value={page.page}>Page {page.page}</option>)}
-          </select></label>}
-          <h3>Page {current.page}{current.source === "ocr" && " · OCR"}{current.source === "unreadable" && " · No readable text"}</h3>
-          <pre tabIndex={0}>{current.text.trim() ? current.text : "Check the original PDF for this page."}</pre>
-        </aside>
-      </div>
+        {!rows.length ? <p>No measurements were detected. Review the extracted text or add readings manually.</p> : <ReportReadings rows={rows} />}
+        {pages.some(page => page.source==="ocr") && <p className="reviewCallout">Some text came from a scan. Double-check values, decimals, units and ranges against the original PDF.</p>}
+        {pages.some(page => page.source==="unreadable") && <p className="reviewCallout">Some pages had no readable text. Open the original PDF and check those pages.</p>}
+      </section>
+      <section id="report-panel-readings" role="tabpanel" aria-labelledby="report-tab-readings" hidden={activeTab!=="readings"} className="reviewEditor">
+        <Review family={family} today={today} save={save} rows={rows} pages={pages} title={file?.name ?? "Report"} />
+      </section>
+      <section id="report-panel-source" role="tabpanel" aria-labelledby="report-tab-source" hidden={activeTab!=="source"} className="sourcePanel">
+        <h2 id="source-heading">Extracted text</h2>
+        {pages.length > 1 && <label>Source page<select value={current.page} onChange={event => setSourcePage(Number(event.target.value))}>
+          {pages.map(page => <option key={page.page} value={page.page}>Page {page.page}</option>)}
+        </select></label>}
+        <h3>Page {current.page}{current.source === "ocr" && " · OCR"}{current.source === "unreadable" && " · No readable text"}</h3>
+        <pre tabIndex={0}>{current.text.trim() ? current.text : "Check the original PDF for this page."}</pre>
+      </section>
     </section>;
   }
 
