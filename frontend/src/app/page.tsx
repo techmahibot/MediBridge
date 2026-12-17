@@ -226,6 +226,6 @@ export default function Home() {
           {screen === "Food assistant" && <Food />}
           {screen === "Profile" && <Profile user={user} save={save} emailAvailable={emailAvailable} />}
         </fieldset>
-        <footer>Demo · Use fictional information only. For education and tracking, not diagnosis or treatment.</footer>
+        <footer>MediBridge · Review lab results with a qualified healthcare professional. Not for emergencies.</footer>
   </Workspace>;
 }
