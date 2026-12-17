@@ -185,3 +185,19 @@ li { margin: 12px 0; }
   article { padding: 18px; }
   pre { font-size: 14px; }
 }
+.reportOverview { margin: 22px 0; padding: 22px; border: 1px solid var(--line); border-radius: 16px; background: #f9fbfc; }
+.reportOverview > h3 { margin: 0 0 5px; font-size: 19px; }
+.reportOverview > p { margin-bottom: 18px; font-size: 14px; }
+.overviewGroup { margin-top: 12px; padding: 16px; border-radius: 12px; background: white; border: 1px solid var(--line); }
+.overviewGroup h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 5px; font-size: 16px; }
+.overviewGroup h4 span { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 99px; background: #e8eef0; font-size: 12px; }
+.overviewGroup > p { font-size: 13px; }
+.overviewGroup ul { margin: 10px 0 0; padding: 0; list-style: none; }
+.overviewGroup li { display: grid; gap: 2px; margin: 0; padding: 10px 0; border-top: 1px solid var(--line); }
+.overviewGroup li strong { font-size: 14px; color: var(--ink); }
+.overviewGroup li small { color: var(--muted); font-size: 12px; }
+.overviewGroup.needsReview { border-left: 4px solid #c45137; }
+.overviewGroup.needsReview h4 { color: #943a28; }
+.overviewGroup.inRange { border-left: 4px solid #25866c; }
+.overviewGroup.inRange h4 { color: #17684f; }
+footer { max-width: 940px; margin: 24px auto 36px; padding: 18px 4%; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; text-align: center; }
