@@ -189,7 +189,7 @@ export function Food() {
       {messages.map(({question,reply},i)=><div key={i} className="panel stack">
         <strong>{question}</strong>
         <p><Apple size={17}/> {reply.text}</p>
-        {!reply.localAI && !reply.clinical && <small>Local model unavailable · Showing a saved answer.</small>}
+        {!reply.localAI && !reply.clinical && <small>AI is unavailable right now · Showing a saved answer.</small>}
       </div>)}
       {busy && <p>Looking up your question…</p>}
       {error && <p role="alert">{error}</p>}
