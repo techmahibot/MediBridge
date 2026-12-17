@@ -91,7 +91,7 @@ npm run dev -- --hostname 127.0.0.1
 
 Run `.venv/bin/python -m pytest -q` from `backend`. Run `npm run lint` and `npm run build` from `frontend`.
 
-The online wellness assistant uses OpenAI when `OPENAI_API_KEY` is configured. It uses a saved general-food answer when the service is unavailable. The English OCR model ships with the backend. [Tesseract model source](https://github.com/tesseract-ocr/tessdata_fast/tree/4.1.0) · [Model license](backend/app/tessdata/LICENSE) · [Mobile medicine tracker screenshot](docs/screenshots/medicine-streak.png)
+The online wellness assistant uses the hosted Neon AI Gateway with an OpenAI-compatible GPT model. It uses a saved general-food answer when the service is unavailable. The English OCR model ships with the backend. [Tesseract model source](https://github.com/tesseract-ocr/tessdata_fast/tree/4.1.0) · [Model license](backend/app/tessdata/LICENSE) · [Mobile medicine tracker screenshot](docs/screenshots/medicine-streak.png)
 
 <details>
 <summary>Vercel deployment and storage</summary>
