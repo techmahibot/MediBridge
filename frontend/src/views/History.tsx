@@ -45,6 +45,39 @@ export function Review({ rows, title, today, save, pages, family }: Omit<Report,
       <label>Report name<input required name="title" defaultValue={title} maxLength={150}/></label>
       <label>Report date<input required name="date" type="date" max={today}/></label>
     </div>
+    {values.length > 0 && <section className="reportOverview" aria-live="polite" aria-label="Report overview">
+      <h3>Report overview</h3>
+      <p>Start with results outside the range printed by the lab. This range check is a reading aid, not a measure of urgency.</p>
+      {preview?.rows === values && preview.statuses ? (() => {
+        const grouped: Record<RangeStatus, Row[]> = { above: [], below: [], within: [], unknown: [] };
+        values.forEach((row, index) => grouped[preview.statuses![index] ?? "unknown"].push(row));
+        return <>
+          {(grouped.above.length + grouped.below.length > 0) && <section className="overviewGroup needsReview">
+            <h4>Review these results first <span>{grouped.above.length + grouped.below.length}</span></h4>
+            <p>These results are outside their reported ranges. Discuss them with your healthcare professional.</p>
+            <ul>{values.map((row, index) => ({row, status: preview.statuses![index]}))
+              .filter(item => item.status === "above" || item.status === "below")
+              .map(({row, status}, index) => <li key={row.name + row.page + index}>
+              <strong>{row.name}: {row.value} {row.unit}</strong>
+              <small>{status === "below" ? "Below" : "Above"} reported range · {row.reference || "Range unavailable"} · Page {row.page}</small>
+            </li>)}</ul>
+          </section>}
+          {grouped.unknown.length > 0 && <section className="overviewGroup">
+            <h4>Check these details <span>{grouped.unknown.length}</span></h4>
+            <p>A range is missing or could not be assessed. Check the original report.</p>
+            <ul>{grouped.unknown.map((row, index) => <li key={row.name + row.page + index}>
+              <strong>{row.name}: {row.value} {row.unit}</strong><small>Range needs review · Page {row.page}</small>
+            </li>)}</ul>
+          </section>}
+          {grouped.within.length > 0 && <section className="overviewGroup inRange">
+            <h4>Within reported range <span>{grouped.within.length}</span></h4>
+            <ul>{grouped.within.map((row, index) => <li key={row.name + row.page + index}>
+              <strong>{row.name}: {row.value} {row.unit}</strong><small>Reported range {row.reference} · Page {row.page}</small>
+            </li>)}</ul>
+          </section>}
+        </>;
+      })() : <p>Checking the results against the ranges printed by the lab…</p>}
+    </section>}
     {family.length > 0 && <label>Report belongs to<select name="family">
       <option value="">Me</option>
       {family.map(member => <option key={member.id} value={member.id}>{member.name}</option>)}
