@@ -1,5 +1,6 @@
 import re
 import json
+import os
 import httpx
 
 ANSWERS = {
@@ -17,36 +18,30 @@ ANSWERS = {
 def answer(question):
     if re.search(r"\b(diabet\w*|kidney|pregnan\w*|allerg\w*|diagnos\w*|medicine|medication|dose|supplement\w*|disease|prescri\w*|anaemia|anemia|lab|blood|report|treatment|cure|hypertension)\b|[0-9]", question, re.I):
         return {"text": ANSWERS["clinical"], "localAI": False, "clinical": True}
-    categories = list(ANSWERS)
-    examples = {
-        "How can I reduce salt?": "salt",
-        "What can I add for more fibre?": "fibre",
-        "How can I reduce sugar?": "sugar",
-        "What can I add to meals?": "balanced",
-        "What should I remove based on my report?": "clinical",
-    }
-    prompt = ("Classify a food question. Choose clinical for medical conditions, lab values, "
-              "individual treatment, allergies, supplements or medication. Choose balanced for general "
-              "healthy eating. Choose other for irrelevant or unclear requests. Categories: " + ", ".join(categories))
-    messages = [{"role": "system", "content": prompt}]
-    for example, category in examples.items():
-        messages.append({"role":"user","content":example})
-        messages.append({"role":"assistant","content":json.dumps({"topic":category})})
-    messages.append({"role":"user","content":question})
+    api_key = os.getenv("OPENAI_API_KEY")
+    model = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+    prompt = (
+        "You are MediBridge's food and wellness assistant. Answer in 2 or 3 short sentences "
+        "with practical, general food ideas. Do not diagnose or give individualized medical advice, "
+        "recommend supplements, or advise stopping prescribed food or medicine. If the question asks "
+        "about medical conditions, lab results, allergies, pregnancy, treatment, medicines, or supplements, "
+        "tell the user to consult a clinician or dietitian. You do not have access to the user's reports."
+    )
     try:
-        response = httpx.post("http://127.0.0.1:11434/api/chat", timeout=35, json={
-            "model": "qwen2.5:3b", "stream": False, "options": {"temperature": 0, "num_predict": 30},
-            "messages": messages,
-            "format": {"type": "object", "properties": {"topic": {"type": "string", "enum": categories}},
-                       "required": ["topic"]},
-        })
+        if not api_key:
+            raise httpx.HTTPError("OpenAI API key is not configured")
+        response = httpx.post(
+            "https://api.openai.com/v1/chat/completions",
+            timeout=20,
+            headers={"Authorization": f"Bearer {api_key}"},
+            json={"model": model, "temperature": 0.4, "max_tokens": 120,
+                  "messages": [{"role": "system", "content": prompt},
+                               {"role": "user", "content": question}]},
+        )
         response.raise_for_status()
-        topic = json.loads(response.json()["message"]["content"])["topic"]
-        for keyword, category in [("fiber", "fibre"), ("fibre", "fibre"), ("sodium", "salt"),
-                                  ("salt", "salt"), ("sugar", "sugar")]:
-            if keyword in question.casefold() and topic in ("other", "balanced"):
-                topic = category
-        topic = examples.get(question, topic)
-        return {"text": ANSWERS[topic], "localAI": True}
+        text = response.json()["choices"][0]["message"]["content"].strip()
+        if not text:
+            raise ValueError("OpenAI returned an empty answer")
+        return {"text": text, "localAI": True}
     except (httpx.HTTPError, KeyError, ValueError, TypeError):
-        return {"text": ANSWERS[examples.get(question, "other")], "localAI": False}
+        return {"text": ANSWERS["other"], "localAI": False}
