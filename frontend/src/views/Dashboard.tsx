@@ -1,6 +1,5 @@
 import {
-  ArrowDownUp, ArrowRight, CalendarDays, ChartLine, Check, ChevronRight, FileChartColumn, FileText,
-  FlaskConical, Pill, Upload, Users,
+  ArrowDownUp, CalendarDays, ChartLine, Check, ChevronRight, FileText, FlaskConical, Upload,
 } from "lucide-react";
 import type { Account, Save } from "./client";
 import type { Screen } from "./Workspace";
@@ -20,33 +19,27 @@ export function Dashboard({ user, go, openReport, openSamples, save }: {
     Number(a.days.includes(user.today)) - Number(b.days.includes(user.today)) || a.time.localeCompare(b.time),
   );
   const metrics = [
-    { label: "Saved reports", value: String(user.reports.length), icon: FileText, tone: "mint", destination: "Reports" as const },
-    { label: "Medicines logged today", value: taken + " / " + user.medicines.length, icon: Pill, tone: "peach", destination: "Medicines" as const },
-    { label: "Family profiles", value: String(user.family.length), icon: Users, tone: "lilac", destination: "Profile" as const },
-  ];
+    { label: "Saved reports", value: String(user.reports.length), destination: "Reports" },
+    { label: "Medicines logged today", value: taken + " / " + user.medicines.length, destination: "Medicines" },
+    { label: "Family profiles", value: String(user.family.length), destination: "Profile" },
+  ] as const;
 
   return <div className="dashboard">
-    <div className="dashboardGreeting">
-      <p><CalendarDays size={16} />{todayDisplay}</p>
-      <h1>Hello, {user.name.trim().split(/\s+/)[0]}</h1>
-    </div>
-
     <section className="reportBanner" aria-labelledby="banner-title">
       <div>
-        <h2 id="banner-title">Review your lab results</h2>
-        <p>Upload a PDF to check its readings against the lab’s printed ranges, then save it to your history.</p>
+        <p className="dashboardDate"><CalendarDays aria-hidden="true" size={16} />{todayDisplay}</p>
+        <h1 id="banner-title">Review a lab report</h1>
+        <p>Upload a PDF to review its readings and the lab’s printed ranges.</p>
         <div className="bannerActions">
           <button className="primary" onClick={() => go("Upload")}><Upload size={18} />Upload report</button>
           <button className="bannerSecondary" onClick={openSamples}><FlaskConical size={18} />Try a sample</button>
         </div>
       </div>
-      <div className="bannerArtwork" aria-hidden="true"><div><FileChartColumn /></div></div>
     </section>
 
     <div className="dashboardMetrics" aria-label="Workspace summary">
-      {metrics.map(({ label, value, icon: Icon, tone, destination }) => (
+      {metrics.map(({ label, value, destination }) => (
         <button key={label} className="metricCard" onClick={() => go(destination)}>
-          <span className={"dashboardIcon " + tone}><Icon size={21} aria-hidden="true" /></span>
           <span><strong>{value}</strong><small>{label}</small></span>
           <ChevronRight size={18} aria-hidden="true" />
         </button>
@@ -56,14 +49,14 @@ export function Dashboard({ user, go, openReport, openSamples, save }: {
     <div className="dashboardColumns">
       <section className="dashCard" aria-labelledby="recent-report-title">
         <div className="dashCardHead"><h2 id="recent-report-title">Recent reports</h2>
-          <button className="dashLink" onClick={() => go("Reports")}>View all <ArrowRight size={16} /></button>
+          <button className="dashLink" onClick={() => go("Reports")}>All reports</button>
         </div>
         {user.reports.length ? <ul className="dashboardList">
           {user.reports.slice(0, 4).map(report => {
             const person = user.family.find(member => member.id === report.family_id)?.name;
             return <li key={report.id}>
               <button className="reportListItem" onClick={() => openReport(report.id)}>
-                <span className="dashboardIcon mint"><FileText size={18} /></span>
+                <FileText className="reportListIcon" size={18} aria-hidden="true" />
                 <span><strong>{report.title}</strong><small>{reportDate.format(new Date(report.date))}
                   {person ? " · " + person : ""} · {report.rows.length} {report.rows.length === 1 ? "reading" : "readings"}</small></span>
                 <ChevronRight size={17} aria-hidden="true" />
@@ -71,15 +64,14 @@ export function Dashboard({ user, go, openReport, openSamples, save }: {
             </li>;
           })}
         </ul> : <div className="dashEmpty">
-          <span className="dashboardIcon mint"><FileText size={22} /></span>
-          <strong>No saved reports yet</strong><p>Save a reviewed PDF to start your report history.</p>
-          <button className="dashLink" onClick={openSamples}>Explore sample reports <ArrowRight size={16} /></button>
+          <p>No saved reports yet.</p>
+          <button className="dashLink" onClick={openSamples}>Browse sample reports</button>
         </div>}
       </section>
 
       <section className="dashCard" aria-labelledby="dashboard-medicines">
         <div className="dashCardHead"><h2 id="dashboard-medicines">Today’s medicines</h2>
-          <button className="dashLink" onClick={() => go("Medicines")}>Manage <ArrowRight size={16} /></button>
+          <button className="dashLink" onClick={() => go("Medicines")}>Manage medicines</button>
         </div>
         {medicineList.length ? <>
           <div className="medProgress">
@@ -100,15 +92,14 @@ export function Dashboard({ user, go, openReport, openSamples, save }: {
             })}
           </ul>
         </> : <div className="dashEmpty">
-          <span className="dashboardIcon peach"><Pill size={21} /></span>
-          <strong>No medicines to check in</strong><p>Add a medicine to track the days you take it.</p>
-          <button className="dashLink" onClick={() => go("Medicines")}>Add a medicine <ArrowRight size={16} /></button>
+          <p>No medicines on your list.</p>
+          <button className="dashLink" onClick={() => go("Medicines")}>Add a medicine</button>
         </div>}
       </section>
     </div>
     <div className="dashTools">
-      <button className="dashLink" onClick={() => go("Compare")}><ArrowDownUp size={17} />Compare two reports <ChevronRight size={15} /></button>
-      <button className="dashLink" onClick={() => go("Trends")}><ChartLine size={17} />Explore report trends <ChevronRight size={15} /></button>
+      <button className="dashLink" onClick={() => go("Compare")}><ArrowDownUp size={17} />Compare two reports</button>
+      <button className="dashLink" onClick={() => go("Trends")}><ChartLine size={17} />View report trends</button>
     </div>
   </div>;
 }
