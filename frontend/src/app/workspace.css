@@ -156,3 +156,19 @@ body { background: #f4f8f6; }
   .authBox { padding: 22px 16px 32px; }
   .authBox form { gap: 14px; }
 }
+.reportTabs { display:flex; gap:8px; margin:18px 0 0; padding:5px; border:1px solid var(--line); border-radius:14px; background:#f2f6f7; }
+.reportTabs button { justify-content:center; flex:1; min-height:46px; padding:0 12px; border-radius:10px; font-weight:600; }
+.reportTabs button.active { color:var(--teal); background:white; box-shadow:0 1px 5px #12343b18; }
+.reportSummaryPanel,.sourcePanel { margin-top:16px; padding:clamp(18px,3vw,26px); border:1px solid var(--line); border-radius:16px; background:white; }
+.reportSummaryPanel > h2,.sourcePanel > h2 { margin-bottom:5px; }
+.reportSummaryPanel > p { margin-bottom:14px; }
+.summaryCounts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:18px 0 22px; }
+.countCard { display:flex; flex-direction:column; min-height:96px; justify-content:center; gap:2px; padding:14px; border-radius:14px; border:1px solid transparent; }
+.countCard strong { font-size:30px; line-height:1.1; }
+.countCard span { font-size:13px; font-weight:600; }
+.countCard.attention { color:#8c3426; background:#fff1ed; border-color:#f1c5b9; }
+.countCard.check { color:#77510d; background:#fff8e5; border-color:#f1dfaa; }
+.countCard.good { color:#17644b; background:#eaf7f0; border-color:#bde3cf; }
+.reportSummaryPanel .reportReadings > section { margin-top:14px; padding:14px; border-radius:12px; background:#fbfcfd; border:1px solid var(--line); }
+.reportSummaryPanel .reportReadings h3 { margin:0 0 8px; }
+@media(max-width:540px) { .reportTabs { gap:3px; } .reportTabs button { font-size:12px; padding:0 5px; } .summaryCounts { gap:7px; } .countCard { min-height:78px; padding:9px; } .countCard strong { font-size:24px; } .countCard span { font-size:11px; } }
