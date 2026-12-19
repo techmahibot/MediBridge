@@ -218,7 +218,10 @@ def test_email_links_verify_and_reset_without_exposing_account_existence(account
     assert other.post(verification + "confirm", json={"token": link}).status_code == 200
     assert owner.get("/api/v1/home").json()["email_verified"] is True
     assert other.get("/api/v1/home").json()["email_verified"] is False
-    assert other.post(verification + "confirm", json={"token": link}).status_code == 400
+    repeat = other.post(verification + "confirm", json={"token": link})
+    assert repeat.status_code == 400
+    assert "check your profile" in repeat.json()["detail"]
+    assert owner.get("/api/v1/home").json()["email_verified"] is True
 
     known = other.post(recovery + "request", json={"email": address})
     unknown = other.post(recovery + "request", json={"email": "missing@example.invalid"})

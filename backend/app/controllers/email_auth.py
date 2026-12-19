@@ -61,16 +61,23 @@ def request_recovery(data: Address, tasks: BackgroundTasks):
     return {"ok": True}
 
 
+def invalid_link(purpose):
+    if purpose == email.VERIFICATION:
+        return HTTPException(400, "This verification link is no longer active. Sign in and check your profile. "
+                                  "Request a new link only if your email is still unverified.")
+    return HTTPException(400, "This link has expired or already been used. Request a new one.")
+
+
 def lock_link_owner(db, token, purpose):
     link = email.find_link(db, token, purpose, int(time.time()))
     if not link or not lock_account(db, "id", link["owner"]):
-        raise HTTPException(400, "This link has expired or already been used. Request a new one.")
+        raise invalid_link(purpose)
     return link["owner"]
 
 
 def consume_or_reject(db, token, purpose, now):
     if not email.consume_link(db, token, purpose, now):
-        raise HTTPException(400, "This link has expired or already been used. Request a new one.")
+        raise invalid_link(purpose)
 
 
 @router.post("/email/verification/confirm")
