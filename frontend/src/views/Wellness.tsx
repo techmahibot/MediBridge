@@ -182,14 +182,14 @@ export function Food() {
   }
   return <div className="stack left">
     <h1>Food assistant</h1>
-    <p>Explore general food swaps. Suggestions use general nutrition guidance. For individual lab results or dietary restrictions, ask your clinician.</p>
+    <p>Explore general food swaps. When enabled, Gemini receives your question. Keep personal details out of it. For individual lab results or dietary restrictions, ask your clinician.</p>
     <div className="prompts">{["What can I add for more fibre?","How can I reduce salt?","How can I reduce sugar?"].map(q=>
       <button key={q} disabled={busy} onClick={()=>ask(q)}>{q}</button>)}</div>
     <div aria-live="polite">
       {messages.map(({question,reply},i)=><div key={i} className="panel stack">
         <strong>{question}</strong>
         <p><Apple size={17}/> {reply.text}</p>
-        {!reply.localAI && !reply.clinical && <small>AI is unavailable right now · Showing a saved answer.</small>}
+        {!reply.localAI && !reply.clinical && <small>From the MediBridge food guide</small>}
       </div>)}
       {busy && <p>Looking up your question…</p>}
       {error && <p role="alert">{error}</p>}

@@ -1,5 +1,4 @@
 import re
-import json
 import os
 import httpx
 
@@ -15,10 +14,27 @@ ANSWERS = {
 }
 
 
+def saved_answer(question):
+    topics = {
+        "fibre": r"fibre|fiber|whole grains?",
+        "salt": r"salt|sodium",
+        "sugar": r"sugar|sugary|sweetened",
+        "vegetables": r"vegetables?|veggies|fruits?",
+        "fat": r"fat|fried|frying|oil",
+        "balanced": r"balanced|meals?|breakfast|dinner|lunch",
+    }
+    for topic, keywords in topics.items():
+        if re.search(rf"\b({keywords})\b", question, re.I):
+            return {"text": ANSWERS[topic], "localAI": False}
+    return {"text": ANSWERS["other"], "localAI": False}
+
+
 def answer(question):
     if re.search(r"\b(diabet\w*|kidney|pregnan\w*|allerg\w*|diagnos\w*|medicine|medication|dose|supplement\w*|disease|prescri\w*|anaemia|anemia|lab|blood|report|treatment|cure|hypertension)\b|[0-9]", question, re.I):
         return {"text": ANSWERS["clinical"], "localAI": False, "clinical": True}
     api_key = os.getenv("GEMINI_API_KEY")
+    if not api_key:
+        return saved_answer(question)
     model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
     prompt = (
         "You are MediBridge's food and wellness assistant. Answer in 2 or 3 short sentences "
@@ -28,8 +44,6 @@ def answer(question):
         "tell the user to consult a clinician or dietitian. You do not have access to the user's reports."
     )
     try:
-        if not api_key:
-            raise httpx.HTTPError("Gemini API key is not configured")
         response = httpx.post(
             f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
             timeout=20,
@@ -42,7 +56,7 @@ def answer(question):
         text = "".join(part.get("text", "") for part in
                        response.json()["candidates"][0]["content"]["parts"]).strip()
         if not text:
-            raise ValueError("OpenAI returned an empty answer")
+            raise ValueError("Gemini returned an empty answer")
         return {"text": text, "localAI": True}
-    except (httpx.HTTPError, KeyError, ValueError, TypeError):
-        return {"text": ANSWERS["other"], "localAI": False}
+    except (httpx.HTTPError, KeyError, IndexError, AttributeError, ValueError, TypeError):
+        return saved_answer(question)
