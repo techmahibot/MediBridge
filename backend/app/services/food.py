@@ -14,7 +14,7 @@ ANSWERS = {
 }
 
 
-def saved_answer(question):
+def food_topic(question):
     topics = {
         "fibre": r"fibre|fiber|whole grains?",
         "salt": r"salt|sodium",
@@ -25,17 +25,19 @@ def saved_answer(question):
     }
     for topic, keywords in topics.items():
         if re.search(rf"\b({keywords})\b", question, re.I):
-            return {"text": ANSWERS[topic], "localAI": False}
-    return {"text": ANSWERS["other"], "localAI": False}
+            return topic
+    return "other"
 
 
 def answer(question):
     if re.search(r"\b(diabet\w*|kidney|pregnan\w*|allerg\w*|diagnos\w*|medicine|medication|dose|supplement\w*|disease|prescri\w*|anaemia|anemia|lab|blood|report|treatment|cure|hypertension)\b|[0-9]", question, re.I):
         return {"text": ANSWERS["clinical"], "localAI": False, "clinical": True}
+    topic = food_topic(question)
+    fallback = {"text": ANSWERS[topic], "localAI": False}
     api_key = os.getenv("GEMINI_API_KEY")
-    if not api_key:
-        return saved_answer(question)
-    model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+    if not api_key or topic == "other":
+        return fallback
+    model = os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite")
     prompt = (
         "You are MediBridge's food and wellness assistant. Answer in 2 or 3 short sentences "
         "with practical, general food ideas. Do not diagnose or give individualized medical advice, "
@@ -49,14 +51,17 @@ def answer(question):
             timeout=20,
             headers={"x-goog-api-key": api_key},
             json={"systemInstruction": {"parts": [{"text": prompt}]},
-                  "contents": [{"role": "user", "parts": [{"text": question}]}],
-                  "generationConfig": {"temperature": 0.4, "maxOutputTokens": 120}},
+                  "contents": [{"role": "user", "parts": [{"text": "Give a concrete meal example for this idea: " + ANSWERS[topic]}]}],
+                  "generationConfig": {"temperature": 0.4, "maxOutputTokens": 512}},
         )
         response.raise_for_status()
-        text = "".join(part.get("text", "") for part in
-                       response.json()["candidates"][0]["content"]["parts"]).strip()
+        candidate = response.json()["candidates"][0]
+        if candidate.get("finishReason") != "STOP":
+            return fallback
+        text = "".join(part.get("text", "") for part in candidate["content"]["parts"]
+                       if not part.get("thought")).strip()
         if not text:
             raise ValueError("Gemini returned an empty answer")
-        return {"text": text, "localAI": True}
+        return {"text": text, "localAI": True, "provider": "gemini"}
     except (httpx.HTTPError, KeyError, IndexError, AttributeError, ValueError, TypeError):
-        return saved_answer(question)
+        return fallback
