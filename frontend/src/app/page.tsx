@@ -108,6 +108,7 @@ function Auth({ refresh, emailAvailable }: { refresh: () => Promise<void>; email
           {emailReset && <button disabled={busy} type="button" onClick={() => changeMode("reset")}>Use recovery code</button>}
           {reset && emailAvailable && <button disabled={busy} type="button" onClick={() => changeMode("email-reset")}>Use email link</button>}
         </div>
+        <Link href="/privacy" style={{ color: "var(--muted)", fontSize: 14 }}>Privacy policy</Link>
       </form>
     </main>
   </div>;
