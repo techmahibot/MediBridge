@@ -51,7 +51,7 @@ const labels: Record<"en" | "hi", Record<RangeStatus, string>> = {
   },
 };
 
-export function ReportGuide({ report }: { report: Report }) {
+export function ReportGuide({ report, expanded }: { report: Pick<Report, "title" | "rows">; expanded?: boolean }) {
   const [language, setLanguage] = useState<"en" | "hi">("en");
   const [test, setTest] = useState("");
   const [question, setQuestion] = useState("reading");
@@ -60,7 +60,7 @@ export function ReportGuide({ report }: { report: Report }) {
   const hindi = language === "hi";
   const definition = glossary[reading.name.trim().toLowerCase()];
   const value = reading.value + " " + reading.unit;
-  return <details className="visitNotes">
+  return <details className="visitNotes" open={expanded}>
     <summary>Ask about this report</summary>
     <div className="stack">
       <div className="pair">
