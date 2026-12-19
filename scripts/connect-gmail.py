@@ -27,7 +27,7 @@ def google_json(url, data=None, headers=None):
         return json.load(response)
 
 
-def authorize(client, sender, print_consent_url):
+def authorize(client, sender, print_consent_url, reject_expiry=False):
     state = secrets.token_urlsafe(32)
     verifier = secrets.token_urlsafe(48)
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
@@ -84,6 +84,8 @@ def authorize(client, sender, print_consent_url):
         raise ValueError("Google did not grant the Gmail send permission.")
     if not token.get("refresh_token"):
         raise ValueError("Google did not issue a refresh token.")
+    if reject_expiry and token.get("refresh_token_expires_in") is not None:
+        raise ValueError("Google issued a time-limited refresh token. Vercel settings were left unchanged.")
     address = google_json(USERINFO_URL, headers={"Authorization": "Bearer " + token["access_token"]})
     if not address.get("email_verified") or address.get("email", "").casefold() != sender.casefold():
         raise ValueError("The authorized Google account does not match the requested sender.")
@@ -109,6 +111,8 @@ def main():
     parser.add_argument("--linked-dir", type=Path, required=True, help="Directory linked to the existing medibridge Vercel project.")
     parser.add_argument("--replace", action="store_true", help="Replace existing Gmail configuration in Vercel.")
     parser.add_argument("--print-consent-url", action="store_true", help="Print the Google consent URL instead of opening the default browser.")
+    parser.add_argument("--reject-expiry", action="store_true",
+                        help="Stop before updating Vercel if Google reports an explicit refresh token lifetime.")
     args = parser.parse_args()
     try:
         link = json.loads((args.linked_dir / ".vercel/project.json").read_text())
@@ -117,7 +121,7 @@ def main():
         client = json.loads(args.client.read_text()).get("installed")
         if not client or not client.get("client_id") or not client.get("client_secret"):
             raise ValueError("Choose a Desktop app OAuth client JSON from Google Cloud.")
-        refresh_token = authorize(client, args.sender, args.print_consent_url)
+        refresh_token = authorize(client, args.sender, args.print_consent_url, args.reject_expiry)
         set_production_variables(args.linked_dir, {
             "GMAIL_OAUTH_CLIENT_ID": client["client_id"],
             "GMAIL_OAUTH_CLIENT_SECRET": client["client_secret"],
