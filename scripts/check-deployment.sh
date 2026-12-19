@@ -10,6 +10,13 @@ fetch() {
 fetch '' | grep -q '<title>MediBridge'
 fetch 'demo' | grep -q 'Explore a lab report'
 fetch 'api/v1/health' | python3 -c 'import json, sys; sys.exit(json.load(sys.stdin).get("ok") is not True)'
+if [ "${REQUIRE_EMAIL:-0}" = 1 ]; then
+    fetch 'api/v1/auth/options' | python3 -c '
+import json, sys
+if json.load(sys.stdin).get("email_available") is not True:
+    sys.exit("Email is disabled. Check Gmail settings and MEDIBRIDGE_WEB_ORIGIN.")
+print("Email configuration detected. Confirm delivery with a test inbox.")'
+fi
 for sample in 01-standard.pdf 04-scanned-cbc.pdf 05-lipid-table.pdf; do
     fetch "samples/$sample" | python3 -c 'import sys; sys.exit(not sys.stdin.buffer.read().startswith(b"%PDF-"))'
 done
