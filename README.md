@@ -112,6 +112,12 @@ npx --yes vercel link --project medibridge
 npx --yes vercel deploy --prod
 ```
 
-From the repository root, run `sh scripts/check-deployment.sh https://medibridge-fawn-three.vercel.app` to check the public deployment. If the domain remains on a rollback, verify the new deployment and promote it in the Vercel dashboard.
+From the repository root, run `sh scripts/check-deployment.sh https://medibridge-fawn-three.vercel.app` to check the public deployment. Set `REQUIRE_EMAIL=1` before the command to also check that the server detects its mail settings. This check cannot confirm Gmail delivery.
+
+For a release test, use two disposable accounts with inboxes you control and fictional reports. Confirm both emails, reset one password and check that the previous session is rejected. Share one family profile, verify that the viewer sees only its reports, then revoke access and check again. Delete both test accounts.
+
+Google issues [seven-day refresh tokens](https://developers.google.com/identity/protocols/oauth2#expiration) for external apps in Testing that request Gmail sending. Reauthorize the sender using `scripts/connect-gmail.py --replace` with the existing Desktop client and linked deployment directory, then redeploy. For long-term sending, review Google's production requirements and authorize the sender again after publishing.
+
+If the domain remains on a rollback, verify the new deployment and promote it in the Vercel dashboard.
 
 </details>
