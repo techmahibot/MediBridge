@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
   ArrowLeft, ArrowRight, Check, ChevronRight, ClipboardList, Copy, FileQuestion,
-  FileText, FolderOpen, HeartPulse, ScanLine, LoaderCircle, PencilLine, ShieldCheck, Upload, X,
+  FileText, FolderOpen, ScanLine, LoaderCircle, PencilLine, Upload, X,
 } from "lucide-react";
 
 import { ReportSummary } from "./ReportSummary";
@@ -9,14 +9,20 @@ import { Review } from "./History";
 import { request, type FamilyMember, type Row, type RangeStatus, type Page as ReportPage, type Save } from "./client";
 
 const samples = [
-  { name: "05-lipid-table.pdf", title: "Lipid panel table", description: "Labelled PDF columns", icon: ClipboardList },
-  { name: "04-scanned-cbc.pdf", title: "Scanned CBC", description: "Image-only PDF · OCR", icon: ScanLine },
+  { name: "05-lipid-table.pdf", title: "Lipid panel table", description: "Results in a PDF table", icon: ClipboardList },
+  { name: "04-scanned-cbc.pdf", title: "Scanned CBC", description: "Text extracted from a scan", icon: ScanLine },
   { name: "01-standard.pdf", title: "Standard CBC", description: "Complete blood count", icon: ClipboardList },
   { name: "02-missing-range.pdf", title: "Missing range", description: "Blank reference range", icon: FileQuestion },
   { name: "03-typo.pdf", title: "Value typo", description: "Incorrect decimal placement", icon: PencilLine },
 ];
 
 const maxUploadMB = process.env.NEXT_PUBLIC_HOSTED === "1" ? 4 : 10;
+const reportTabs = [
+  ["summary", "Summary"],
+  ["readings", "Review readings"],
+  ["source", "Extracted text"],
+] as const;
+type ReportTab = (typeof reportTabs)[number][0];
 
 function validateFile(file: File) {
   if (file.type !== "application/pdf") return "Choose a PDF file.";
@@ -33,14 +39,16 @@ export default function ReportUpload({today, save, family, focusSamples = false}
     let active = true;
     const timer = setTimeout(() => {
       request<RangeStatus[]>("reports/range-check", rows)
-        .then(statuses => { if (active) setPreview({rows:rows, statuses}); })
-        .catch(() => { if (active) setPreview({rows:rows}); });
+        .then(statuses => { if (active) setPreview({rows, statuses}); })
+        .catch(() => { if (active) setPreview({rows}); });
     }, 200);
     return () => { active = false; clearTimeout(timer); };
   }, [rows]);
 
   const picker = useRef<HTMLInputElement>(null);
   const sampleList = useRef<HTMLElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const focusHeading = useRef(false);
   const [rotation, setRotation] = useState("0");
   const [acknowledged, setAcknowledged] = useState(false);
   const [file, setFile] = useState<File | null>(null);
@@ -51,7 +59,14 @@ export default function ReportUpload({today, save, family, focusSamples = false}
   const [dragging, setDragging] = useState(false);
   const [original, setOriginal] = useState("");
   const [copyStatus, setCopyStatus] = useState("Copy text");
-  const [activeTab, setActiveTab] = useState<"summary" | "readings" | "source">("summary");
+  const [activeTab, setActiveTab] = useState<ReportTab>("summary");
+  const reviewing = pages.length > 0;
+
+  useEffect(() => {
+    if (!focusHeading.current) return;
+    focusHeading.current = false;
+    heading.current?.focus();
+  }, [reviewing]);
 
   useEffect(() => {
     if (original) return () => URL.revokeObjectURL(original);
@@ -64,7 +79,7 @@ export default function ReportUpload({today, save, family, focusSamples = false}
   }, [focusSamples]);
 
   function reset() {
-    setActiveTab("summary");
+    if (reviewing) focusHeading.current = true;
     setRows([]);
     setOriginal("");
     setFile(null);
@@ -72,6 +87,7 @@ export default function ReportUpload({today, save, family, focusSamples = false}
     setRotation("0");
     setPages([]);
     setSourcePage(1);
+    setActiveTab("summary");
     setError("");
     setCopyStatus("Copy text");
   }
@@ -93,9 +109,8 @@ export default function ReportUpload({today, save, family, focusSamples = false}
       let pdf: File;
       if (typeof source === "string") {
         const sample = await fetch("/api/sample?name=" + source);
-        if (!sample.ok) throw new Error("Sample unavailable");
+        if (!sample.ok) throw new Error("Could not open this sample. Try again or choose another sample.");
         pdf = new File([await sample.blob()], source, { type: "application/pdf" });
-        setFile(pdf);
       } else {
         pdf = source;
       }
@@ -105,8 +120,9 @@ export default function ReportUpload({today, save, family, focusSamples = false}
       if (typeof source !== "string") body.append("rotation", rotation);
       const result = await request<{pages:ReportPage[];rows:Row[]}>("reports/upload", body);
       setRows(result.rows);
-      setActiveTab("summary");
       setOriginal(URL.createObjectURL(pdf));
+      setFile(pdf);
+      focusHeading.current = result.pages.length > 0;
       setPages(result.pages);
       window.scrollTo(0, 0);
     } catch (cause) {
@@ -125,32 +141,39 @@ export default function ReportUpload({today, save, family, focusSamples = false}
     }
   }
 
-  if (pages.length) {
+  function navigateTabs(event: KeyboardEvent<HTMLDivElement>) {
+    const current = reportTabs.findIndex(([tab]) => tab === activeTab);
+    let next: number;
+    switch (event.key) {
+      case "ArrowRight": next = (current + 1) % reportTabs.length; break;
+      case "ArrowLeft": next = (current - 1 + reportTabs.length) % reportTabs.length; break;
+      case "Home": next = 0; break;
+      case "End": next = reportTabs.length - 1; break;
+      default: return;
+    }
+    event.preventDefault();
+    setActiveTab(reportTabs[next][0]);
+    event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
+  }
+
+  if (reviewing) {
     const current = pages.find(page => page.page === sourcePage) ?? pages[0];
     return <section className="results">
       <button className="dashLink" onClick={reset}><ArrowLeft size={18} /> New report</button>
-      <h1>Review your report</h1>
+      <h1 ref={heading} tabIndex={-1}>Review your report</h1>
       <div className="summary">
         <FileText /><span>{file?.name} · {pages.length} {pages.length === 1 ? "page" : "pages"}</span>
         <button onClick={copyText}>{copyStatus === "Copied" ? <Check /> : <Copy />} {copyStatus}</button>
+        <span className="visuallyHidden" role="status">{copyStatus === "Copy text" ? "" : copyStatus}</span>
       </div>
       {original && <p className="reviewJump"><a href={original} target="_blank" rel="noreferrer">Open original PDF</a></p>}
-      <div className="reportTabs" role="tablist" aria-label="Report details">
-        {([["summary","Summary"],["readings","Review readings"],["source","Extracted text"]] as const).map(([tab,label]) =>
-          <button key={tab} role="tab" id={"report-tab-"+tab} aria-selected={activeTab===tab}
-            aria-controls={"report-panel-"+tab} tabIndex={activeTab===tab?0:-1}
-            onKeyDown={event => {
-              const tabs = ["summary", "readings", "source"] as const;
-              const index = tabs.indexOf(tab);
-              const next = { ArrowRight: (index + 1) % 3, ArrowLeft: (index + 2) % 3, Home: 0, End: 2 }[event.key];
-              if (next === undefined) return;
-              event.preventDefault();
-              setActiveTab(tabs[next]);
-              document.getElementById("report-tab-" + tabs[next])?.focus();
-            }}
-            className={activeTab===tab?"active":""} onClick={()=>setActiveTab(tab)}>{label}</button>)}
+      <div className="reportTabs" role="tablist" aria-label="Report details" onKeyDown={navigateTabs}>
+        {reportTabs.map(([tab, label]) =>
+          <button key={tab} role="tab" id={"report-tab-" + tab} aria-selected={activeTab === tab}
+            aria-controls={"report-panel-" + tab} tabIndex={activeTab === tab ? 0 : -1}
+            onClick={() => setActiveTab(tab)}>{label}</button>)}
       </div>
-      <section id="report-panel-summary" role="tabpanel" aria-labelledby="report-tab-summary" hidden={activeTab!=="summary"} className="reportSummaryPanel">
+      <section id="report-panel-summary" role="tabpanel" aria-labelledby="report-tab-summary" hidden={activeTab!=="summary"} className="reportSummaryPanel" tabIndex={0}>
         {!rows.length ? <p>No readings detected. Check the extracted text or add a measurement manually.</p>
           : preview?.rows !== rows ? <p role="status">Checking lab ranges…</p>
           : preview.statuses ? <ReportSummary rows={rows.map((row, i) => ({...row, status: preview.statuses?.[i]}))} />
@@ -178,8 +201,8 @@ export default function ReportUpload({today, save, family, focusSamples = false}
 
   return (
     <>
-      <h1>Upload a lab report</h1>
-      <p className="intro">Extract text from a PDF and review it page by page.</p>
+      <h1 ref={heading} tabIndex={-1}>Upload a lab report</h1>
+      <p className="intro">Use a fictional PDF or choose a sample below.</p>
       <section aria-busy={busy} className={dragging ? "drop active" : "drop"}
         onDragOver={event => { event.preventDefault(); if (!busy) setDragging(true); }}
         onDragLeave={event => {
@@ -192,12 +215,8 @@ export default function ReportUpload({today, save, family, focusSamples = false}
         }}>
         <input ref={picker} type="file" accept="application/pdf,.pdf" hidden
           onChange={event => { select(event.target.files); event.target.value = ""; }} />
-        <div className="illustration" aria-hidden="true">
-          <div className="sheet"><HeartPulse size={29} /><i /><i /></div>
-          <div className="uploadIcon"><Upload size={20} /></div>
-        </div>
-        <h2>{file ? file.name : "Drag and drop your PDF here"}</h2>
-        <p>{file ? Math.ceil(file.size / 1024) + " KB · PDF" : `PDF · Up to ${maxUploadMB} MB`}</p>
+        <h2>{file ? file.name : "Choose a PDF"}</h2>
+        <p>{file ? `PDF, ${Math.ceil(file.size / 1024)} KB` : `Drag it here or browse files. Maximum size: ${maxUploadMB} MB.`}</p>
         {file && <label className="scanRotation">Scan rotation<select value={rotation} disabled={busy}
           onChange={event => setRotation(event.target.value)}>
           <option value="0">Use original orientation</option>
@@ -213,23 +232,22 @@ export default function ReportUpload({today, save, family, focusSamples = false}
           <button className="primary" disabled={busy || Boolean(file && !acknowledged)}
             onClick={() => file ? extract(file) : picker.current?.click()}>
             {busy ? <><LoaderCircle className="spin" /> Reading PDF…</> :
-              file ? <>Upload and extract <ArrowRight /></> : <><FolderOpen /> Browse files</>}
+              file ? <><Upload /> Upload and extract</> : <><FolderOpen /> Browse files</>}
           </button>
           {file && <button disabled={busy} onClick={reset}><X size={17} /> Clear</button>}
         </div>
       </section>
       {busy && <p className="uploadStatus" role="status">Reading your PDF. Scanned pages can take a little longer.</p>}
       {error && <p role="alert">{error}</p>}
-      <p className="privacy"><ShieldCheck size={17} /> Use fictional reports only.</p>
       <section className="samples" ref={sampleList} tabIndex={-1} aria-label="Sample reports">
-        <h2>Try a sample report</h2>
+        <h2>Sample reports</h2>
         <p>Opening a sample sends its fictional PDF for text extraction.</p>
         <div className="cards">
           {samples.map(({ name, title, description, icon: Icon }) => (
             <button key={name} disabled={busy} onClick={() => extract(name)}>
-              <span className="tile"><Icon size={23} /></span>
+              <Icon className="sampleIcon" size={20} aria-hidden="true" />
               <span><strong>{title}</strong>{description}</span>
-              <ChevronRight size={17} />
+              <ChevronRight size={17} aria-hidden="true" />
             </button>
           ))}
         </div>

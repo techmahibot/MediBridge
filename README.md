@@ -91,6 +91,8 @@ npm run dev -- --hostname 127.0.0.1
 
 [Open the app locally](http://127.0.0.1:3000) · [Open FastAPI docs](http://127.0.0.1:8000/docs)
 
+On Windows, use `.venv\Scripts\python.exe` in place of `.venv/bin/python` and run `.venv\Scripts\python.exe -m pip install tzdata` to provide the time zone database.
+
 Run `.venv/bin/python -m pytest -q` from `backend`. Run `npm run lint` and `npm run build` from `frontend`.
 
 The online wellness assistant uses Google Gemini when `GEMINI_API_KEY` is configured. The English OCR model ships with the backend. [Tesseract model source](https://github.com/tesseract-ocr/tessdata_fast/tree/4.1.0) · [Model license](backend/app/tessdata/LICENSE) · [Mobile medicine tracker screenshot](docs/screenshots/medicine-streak.png)
