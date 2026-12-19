@@ -2,7 +2,7 @@
 
 **An end-to-end web app for reviewing lab reports, comparing results over time, and tracking daily medicine check-ins.**
 
-[Try the live demo](https://medibridge-fawn-three.vercel.app) · [Follow the walkthrough](#two-minute-demo) · [Explore the architecture](#architecture) · [Run locally](#run-locally)
+[Explore the interactive demo](https://medibridge-fawn-three.vercel.app/demo) · [Open the app](https://medibridge-fawn-three.vercel.app) · [Follow the walkthrough](#two-minute-demo) · [Explore the architecture](#architecture) · [Run locally](#run-locally)
 
 I built MediBridge as a solo full-stack project around a common problem. Lab results arrive as PDFs, and comparing two reports means finding the same measurement, checking the units, and reading each lab's printed range. MediBridge brings those steps into one review screen and keeps the original page number next to every measurement.
 
@@ -10,7 +10,9 @@ I built MediBridge as a solo full-stack project around a common problem. Lab res
 
 ## Two-minute demo
 
-Use fictional details and the samples built into the app. On the dashboard, **Try a sample** opens the sample picker. Use **Search workspace** or **⌘/Ctrl+K** to jump to a report or tool.
+**Start without an account.** Open the [sample report](https://medibridge-fawn-three.vercel.app/demo), select **Outside range**, and compare the two flagged readings with the original PDF. Switch to **Lipid panel** and select **Check details**. HDL has no printed range, so the app leaves its status unresolved. Use the report guide to explain a reading in English or Hindi.
+
+The public preview uses pre-extracted data from two fictional PDFs. The signed-in upload flow runs the extraction pipeline on demand. Use fictional details and the samples built into the app. On the dashboard, **Try a sample** opens the sample picker. Use **Search workspace** or **⌘/Ctrl+K** to jump to a report or tool.
 
 1. **Review a report.** After signing up, go to **Reports → Upload report → Standard CBC**. Check the readings, enter a collection date, and save. The synthetic sample shows platelets above the reported range, haemoglobin below it, and WBC within it.
 2. **Compare two reports.** Save **Missing range** with a different date. Open it to see **Unable to assess** beside haemoglobin, then use **Compare** to see which measurements can be compared across both reports.
@@ -55,7 +57,7 @@ flowchart LR
 | **Idempotent daily check-ins** | A database constraint allows one check-in per medicine and date. Repeated taps cannot inflate the streak. Check-ins use India time. |
 | **Same-origin deployment** | Next.js and FastAPI share one Vercel URL. After a Git-triggered build returned a 404, I added a deployment guard and a smoke script that checks the homepage, API, sample PDF, and signed-out dashboard response. |
 
-**Food assistant.** Local Ollama maps everyday food questions to a fixed set of suggestions. The hosted demo serves saved guidance. [WHO healthy diet guidance](https://www.who.int/news-room/fact-sheets/detail/healthy-diet)
+**Food assistant.** The assistant matches common meal questions to saved guidance when Gemini is unavailable. Optional Gemini support sends the question to Google when configured. [WHO healthy diet guidance](https://www.who.int/news-room/fact-sheets/detail/healthy-diet)
 
 ## Verification and scope
 
@@ -91,7 +93,7 @@ npm run dev -- --hostname 127.0.0.1
 
 Run `.venv/bin/python -m pytest -q` from `backend`. Run `npm run lint` and `npm run build` from `frontend`.
 
-The online wellness assistant uses Google Gemini when `GEMINI_API_KEY` is configured. It uses a saved general-food answer when the service is unavailable. It uses a saved general-food answer when the service is unavailable. The English OCR model ships with the backend. [Tesseract model source](https://github.com/tesseract-ocr/tessdata_fast/tree/4.1.0) · [Model license](backend/app/tessdata/LICENSE) · [Mobile medicine tracker screenshot](docs/screenshots/medicine-streak.png)
+The online wellness assistant uses Google Gemini when `GEMINI_API_KEY` is configured. The English OCR model ships with the backend. [Tesseract model source](https://github.com/tesseract-ocr/tessdata_fast/tree/4.1.0) · [Model license](backend/app/tessdata/LICENSE) · [Mobile medicine tracker screenshot](docs/screenshots/medicine-streak.png)
 
 <details>
 <summary>Vercel deployment and storage</summary>
