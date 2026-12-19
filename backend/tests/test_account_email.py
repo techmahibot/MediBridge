@@ -47,7 +47,9 @@ def test_gmail_refreshes_access_and_sends_fragment_links(account_email, monkeypa
     settings = account_email.GmailSettings(
         "https://demo.example.invalid", "from@example.invalid", "test-client", "test-secret", "test-refresh",
     )
-    account_email.send_link(settings, destination, purpose, "test-token")
+    # Exercise MIME wrapping with a full-length URL-safe token.
+    token = "a_B-" * 10 + "xyz"
+    account_email.send_link(settings, destination, purpose, token)
     [(token_url, exchange), (send_url, send)] = calls
     assert token_url == "https://oauth2.googleapis.com/token"
     assert exchange["data"] == {
@@ -59,7 +61,9 @@ def test_gmail_refreshes_access_and_sends_fragment_links(account_email, monkeypa
     message = BytesParser(policy=policy.default).parsebytes(base64.urlsafe_b64decode(send["json"]["raw"]))
     assert message["To"].addresses[0].addr_spec == destination
     assert message["From"].addresses[0].addr_spec == settings.sender
-    assert f"https://demo.example.invalid/#{purpose}=test-token" in message.get_content()
+    expected = "Verify your MediBridge email" if purpose == "verify-email" else "Reset your MediBridge password"
+    assert message["Subject"] == expected
+    assert f"https://demo.example.invalid/#{purpose}={token}" in message.get_content().splitlines()
     assert lifetime in message.get_content()
 
 
