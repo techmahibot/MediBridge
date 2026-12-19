@@ -8,6 +8,7 @@ fetch() {
 }
 
 fetch '' | grep -q '<title>MediBridge'
+fetch 'demo' | grep -q 'Explore a lab report'
 fetch 'api/v1/health' | python3 -c 'import json, sys; sys.exit(json.load(sys.stdin).get("ok") is not True)'
 for sample in 01-standard.pdf 04-scanned-cbc.pdf 05-lipid-table.pdf; do
     fetch "samples/$sample" | python3 -c 'import sys; sys.exit(not sys.stdin.buffer.read().startswith(b"%PDF-"))'
@@ -17,4 +18,4 @@ if [ "$status" != 401 ]; then
     printf 'Expected HTTP 401 from the signed-out dashboard, got %s\n' "$status" >&2
     exit 1
 fi
-printf 'MediBridge homepage, API, sample PDFs and session check passed.\n'
+printf 'MediBridge homepage, interactive demo, API, sample PDFs and session check passed.\n'
