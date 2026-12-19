@@ -4,7 +4,8 @@ import {
   FileText, FolderOpen, HeartPulse, ScanLine, LoaderCircle, PencilLine, ShieldCheck, Upload, X,
 } from "lucide-react";
 
-import { ReportReadings, Review } from "./History";
+import { ReportSummary } from "./ReportSummary";
+import { Review } from "./History";
 import { request, type FamilyMember, type Row, type RangeStatus, type Page as ReportPage, type Save } from "./client";
 
 const samples = [
@@ -26,6 +27,18 @@ function validateFile(file: File) {
 
 export default function ReportUpload({today, save, family, focusSamples = false}: {today:string; save:Save; family:FamilyMember[]; focusSamples?: boolean}) {
   const [rows,setRows] = useState<Row[]>([]);
+  const [preview, setPreview] = useState<{rows: Row[]; statuses?: RangeStatus[]}>();
+  useEffect(() => {
+    if (!rows.length) return;
+    let active = true;
+    const timer = setTimeout(() => {
+      request<RangeStatus[]>("reports/range-check", rows)
+        .then(statuses => { if (active) setPreview({rows:rows, statuses}); })
+        .catch(() => { if (active) setPreview({rows:rows}); });
+    }, 200);
+    return () => { active = false; clearTimeout(timer); };
+  }, [rows]);
+
   const picker = useRef<HTMLInputElement>(null);
   const sampleList = useRef<HTMLElement>(null);
   const [rotation, setRotation] = useState("0");
@@ -51,6 +64,8 @@ export default function ReportUpload({today, save, family, focusSamples = false}
   }, [focusSamples]);
 
   function reset() {
+    setActiveTab("summary");
+    setRows([]);
     setOriginal("");
     setFile(null);
     setAcknowledged(false);
@@ -89,14 +104,8 @@ export default function ReportUpload({today, save, family, focusSamples = false}
       body.append("acknowledged", "true");
       if (typeof source !== "string") body.append("rotation", rotation);
       const result = await request<{pages:ReportPage[];rows:Row[]}>("reports/upload", body);
-      let checkedRows = result.rows;
-      try {
-        const statuses = await request<RangeStatus[]>("reports/range-check", result.rows);
-        checkedRows = result.rows.map((row, index) => ({...row, status: statuses[index] ?? "unknown"}));
-      } catch {
-        checkedRows = result.rows.map(row => ({...row, status: "unknown"}));
-      }
-      setRows(checkedRows);
+      setRows(result.rows);
+      setActiveTab("summary");
       setOriginal(URL.createObjectURL(pdf));
       setPages(result.pages);
       window.scrollTo(0, 0);
@@ -130,22 +139,31 @@ export default function ReportUpload({today, save, family, focusSamples = false}
         {([["summary","Summary"],["readings","Review readings"],["source","Extracted text"]] as const).map(([tab,label]) =>
           <button key={tab} role="tab" id={"report-tab-"+tab} aria-selected={activeTab===tab}
             aria-controls={"report-panel-"+tab} tabIndex={activeTab===tab?0:-1}
+            onKeyDown={event => {
+              const tabs = ["summary", "readings", "source"] as const;
+              const index = tabs.indexOf(tab);
+              const next = { ArrowRight: (index + 1) % 3, ArrowLeft: (index + 2) % 3, Home: 0, End: 2 }[event.key];
+              if (next === undefined) return;
+              event.preventDefault();
+              setActiveTab(tabs[next]);
+              document.getElementById("report-tab-" + tabs[next])?.focus();
+            }}
             className={activeTab===tab?"active":""} onClick={()=>setActiveTab(tab)}>{label}</button>)}
       </div>
       <section id="report-panel-summary" role="tabpanel" aria-labelledby="report-tab-summary" hidden={activeTab!=="summary"} className="reportSummaryPanel">
-        <h2>At a glance</h2>
-        <p>Results are compared with the ranges printed on the report. An out-of-range result does not by itself show how urgent a concern is.</p>
-        <div className="summaryCounts">
-          <div className="countCard attention"><strong>{rows.filter(row=>row.status==="above"||row.status==="below").length}</strong><span>Outside range</span></div>
-          <div className="countCard check"><strong>{rows.filter(row=>!row.status||row.status==="unknown").length}</strong><span>Needs checking</span></div>
-          <div className="countCard good"><strong>{rows.filter(row=>row.status==="within").length}</strong><span>Within range</span></div>
-        </div>
-        {!rows.length ? <p>No measurements were detected. Review the extracted text or add readings manually.</p> : <ReportReadings rows={rows} />}
+        {!rows.length ? <p>No readings detected. Check the extracted text or add a measurement manually.</p>
+          : preview?.rows !== rows ? <p role="status">Checking lab ranges…</p>
+          : preview.statuses ? <ReportSummary rows={rows.map((row, i) => ({...row, status: preview.statuses?.[i]}))} />
+          : <p role="alert">Range check unavailable. Review your values and try editing a reading to retry.</p>}
         {pages.some(page => page.source==="ocr") && <p className="reviewCallout">Some text came from a scan. Double-check values, decimals, units and ranges against the original PDF.</p>}
         {pages.some(page => page.source==="unreadable") && <p className="reviewCallout">Some pages had no readable text. Open the original PDF and check those pages.</p>}
+        <button className="primary" onClick={() => {
+          setActiveTab("readings");
+          document.getElementById("report-tab-readings")?.focus();
+        }}>Review and save <ArrowRight size={18}/></button>
       </section>
       <section id="report-panel-readings" role="tabpanel" aria-labelledby="report-tab-readings" hidden={activeTab!=="readings"} className="reviewEditor">
-        <Review family={family} today={today} save={save} rows={rows} pages={pages} title={file?.name ?? "Report"} />
+        <Review setValues={setRows} preview={preview} family={family} today={today} save={save} rows={rows} pages={pages} title={file?.name ?? "Report"} />
       </section>
       <section id="report-panel-source" role="tabpanel" aria-labelledby="report-tab-source" hidden={activeTab!=="source"} className="sourcePanel">
         <h2 id="source-heading">Extracted text</h2>
