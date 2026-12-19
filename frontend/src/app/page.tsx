@@ -1,6 +1,7 @@
 "use client";
 
-import { Activity, Apple, ChevronRight, Eye, EyeOff, Pill, FileChartColumn, ShieldCheck } from "lucide-react";
+import Link from "next/link";
+import { Activity, ArrowRight, ChevronRight, Eye, EyeOff, FileChartColumn, ShieldCheck } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { identify, request, type Account, type Save } from "../views/client";
 import ReportUpload from "../views/ReportUpload";
@@ -74,12 +75,13 @@ function Auth({ refresh, emailAvailable }: { refresh: () => Promise<void>; email
       <div className="pitch">
         <h1>Your reports.<br /><em>Easier to follow.</em></h1>
         <p>Review lab PDFs, follow readings over time, and track daily medicine check-ins.</p>
-        <div className="art" aria-hidden="true">
-          <div className="paper"><FileChartColumn size={65} strokeWidth={1.4} /></div>
-          <span><Pill size={36} /></span><span><Apple size={36} /></span>
-        </div>
+        <Link href="/demo" className="previewLink">
+          <FileChartColumn size={22} />
+          <span>Explore a sample report<span>No account needed</span></span>
+          <ArrowRight size={20}/>
+        </Link>
       </div>
-      <small><ShieldCheck size={18}/> Prototype · Use fictional details only</small>
+      <small><ShieldCheck size={18}/> Use fictional details when exploring MediBridge</small>
     </aside>
     <div className="authBox">
       <form key={mode} className="stack" onSubmit={submit}>

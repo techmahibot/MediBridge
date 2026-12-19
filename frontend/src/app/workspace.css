@@ -148,7 +148,6 @@ body { background: #f4f8f6; }
 .authBox { background: #f4f8f6; }
 .authBox form { background: #fff; border: 1px solid var(--line); padding: clamp(18px, 4vw, 36px); border-radius: 21px; width: min(100%, 440px); box-shadow: 0 12px 45px #173d3210; }
 .authBox h2 { margin-bottom: 4px; }
-.auth .paper { display: grid; place-items: center; height: 176px; background: #ecfcf4; box-shadow: -15px 13px #8bdbbf, 0 20px 36px #072e3055; }
 .passwordBox { position: relative; display: block; }
 .passwordBox input:not([type="checkbox"]) { padding-right: 52px; }
 .passwordBox button { position: absolute; top: 10px; right: 4px; width: 44px; justify-content: center; }

@@ -20,24 +20,14 @@
   gap: 10px;
 }
 .auth small { color: #cdf1e6; }
-.art { height: 230px; position: relative; display: grid; place-items: center; margin-top: 35px; }
-.art::before, .art::after {
-  content: ""; width: 86%; height: 68%; border: 1px solid #c2f8e65e;
-  border-radius: 50%; position: absolute; transform: rotate(-14deg);
+.previewLink {
+  display:flex; align-items:center; gap:14px; width:min(100%,360px); margin-top:28px;
+  padding:16px 20px; background:#defaee; color:#114c42; text-decoration:none;
+  border-radius:16px; font-weight:680; box-shadow:0 8px 24px #001e2024;
 }
-.art::after { transform: rotate(14deg); }
-.paper {
-  background: #fbfffe;
-  box-shadow: -15px 13px #8bdbbf, 0 20px 36px #072e3055;
-  width: 162px; padding: 21px; border-radius: 18px;
-  color: var(--teal); transform: rotate(-9deg); z-index: 1;
-}
-.paper b { display: block; height: 6px; border-radius: 6px; background: #cae7e3; margin: 7px 0; }
-.paper b:nth-child(3) { width: 62%; }
-.bars { display: flex; gap: 6px; height: 68px; align-items: end; }
-.bars i { background: #199787; flex: 1; border-radius: 4px; }
-.art span { position: absolute; z-index: 2; display: grid; place-items: center; width: 68px; height: 68px; border-radius: 20px; background: #ffdfad; color: #935323; bottom: 8%; right: 15%; transform: rotate(12deg); }
-.art span:last-child { top: 9%; left: 11%; background: #d7f6e2; color: #167862; transform: rotate(-12deg); }
+.previewLink:hover { background:white; }
+.previewLink span span { display:block; font-size:13px; font-weight:500; }
+.previewLink svg:last-child { margin-left:auto; }
 .authBox { display: grid; place-items: center; padding: 36px 7%; }
 .authBox form { width: min(100%,400px); }
 .auth h2 { font-size: clamp(30px,3vw,40px); line-height: 1.15; letter-spacing: -.05em; }
@@ -104,7 +94,7 @@ footer { margin-top: 42px; color: var(--muted); font-size: 13px; }
   .pitch h1 { font-size: 33px; }
   .pitch br { display: none; }
   .pitch br + em { margin-left: 8px; }
-  .art, .pitch p { display: none; }
+  .pitch p { display: none; }
 }
 @media (max-width: 650px) {
   .shortcuts, .pair { grid-template-columns: 1fr; gap: 6px; }
