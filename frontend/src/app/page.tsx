@@ -182,11 +182,12 @@ export default function Home() {
     setBusy(true);
     setError("");
     try {
-      await request(path, data, method);
+      const result = await request<{id?: number}>(path, data, method);
       if (path === "logout" || path === "account") { syncTabs(); return clear(); }
       await refresh();
       if (path === "reports") {
         navigate("Reports");
+        setFocusedReport(result.id);
         setFeedback("Report saved to your library.");
       } else if (path.startsWith("medicines/")) {
         setFeedback("taken" in data && data.taken ? "Medicine check-in saved." : "Medicine check-in undone.");

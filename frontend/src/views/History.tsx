@@ -1,3 +1,4 @@
+import { ReportSummary } from "./ReportSummary";
 import { useEffect, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { Plus, Printer, Trash2, X } from "lucide-react";
@@ -104,7 +105,7 @@ export function Review({ rows, title, today, save, pages, family }: Omit<Report,
   </form>;
 }
 
-const groupOrder: RangeStatus[] = ["above", "below", "within", "unknown"];
+const groupOrder: RangeStatus[] = ["above", "below", "unknown", "within"];
 
 export function ReportReadings({ rows }: { rows: Row[] }) {
   if (!rows.length) return <p>This report has no reviewed measurements.</p>;
@@ -157,6 +158,8 @@ export function History({user, save, reports = user.reports, focusedReport}:{use
     {reports.map(report =>
     <details key={report.id + "/" + (focusedReport === report.id)} id={"report-" + report.id} className="panel" open={focusedReport === report.id || undefined}>
       <summary>{report.title} · {report.date}{nameFor(report) && " · " + nameFor(report)}</summary>
+      <ReportSummary rows={report.rows} />
+      <ReportGuide report={report} />
       <button type="button" onClick={() => printSummary(report)}><Printer size={18} />Print summary</button>
       <details className="visitNotes">
         <summary>Prepare for a doctor visit</summary>
@@ -174,9 +177,9 @@ export function History({user, save, reports = user.reports, focusedReport}:{use
           <button className="primary"><Printer size={18} />Print visit summary</button>
         </form>
       </details>
-      <ReportReadings rows={report.rows} />
-      <ReportGuide report={report} />
+      <details className="visitNotes"><summary>View extracted text</summary>
       {report.pages.map(p => <div key={p.page}><h3>Source · Page {p.page}{p.source === "ocr" && " · OCR"}</h3><pre>{p.text || "No readable text on this page."}</pre></div>)}
+      </details>
       <button onClick={() => {
         if (confirm("Delete this report and its measurements?")) save("records/"+report.id, {}, "DELETE");
       }}><Trash2 size={16}/>Delete report</button>
