@@ -11,6 +11,10 @@ fetch '' | grep -q '<title>MediBridge'
 fetch 'demo' | grep -q 'Explore a lab report'
 fetch 'api/v1/health' | python3 -c 'import json, sys; sys.exit(json.load(sys.stdin).get("ok") is not True)'
 if [ "${REQUIRE_EMAIL:-0}" = 1 ]; then
+    fetch 'privacy' | grep -q 'Google and email delivery' || {
+        echo 'The public Gmail privacy notice is missing.' >&2
+        exit 1
+    }
     fetch 'api/v1/auth/options' | python3 -c '
 import json, sys
 if json.load(sys.stdin).get("email_available") is not True:
